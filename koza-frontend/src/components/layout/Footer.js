@@ -1,6 +1,7 @@
 import React from 'react';
 import { socialLinks } from '../../data/siteData';
 import { icons } from '../icons';
+import { openInstallPrompt } from '../common/InstallPrompt';
 
 const footerColumns = [
     {
@@ -16,6 +17,7 @@ const footerColumns = [
             { label: 'Contact Us', page: 'contact' },
             { label: 'Track Your Order', page: 'track' },
             { label: 'Our Story', page: 'about' },
+            { label: 'Add to Home Screen', action: openInstallPrompt },
         ],
     },
 ];
@@ -37,7 +39,7 @@ const Footer = ({ onNavigate }) => (
                         <ul className="space-y-4">
                             {column.links.map((link) => (
                                 <li key={link.label}>
-                                    <button onClick={() => onNavigate(link.page)} className="text-sm text-gray-300 hover:text-white transition-colors">{link.label}</button>
+                                    <button onClick={() => (link.action ? link.action() : onNavigate(link.page))} className="text-sm text-gray-300 hover:text-white transition-colors">{link.label}</button>
                                 </li>
                             ))}
                         </ul>

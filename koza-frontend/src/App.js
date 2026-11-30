@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
 import { ThemeProvider } from './context/ThemeContext';
+import InstallPrompt from './components/common/InstallPrompt';
 import Notification from './components/common/Notification';
 import Header from './components/layout/Header';
 import MobileMenu from './components/layout/MobileMenu';
@@ -241,6 +242,7 @@ export default function App() {
                     </AnimatePresence>
                 </main>
                 <Footer onNavigate={navigate} />
+                <InstallPrompt currentPage={currentPage} />
             </div>
         </ThemeProvider>
     );
