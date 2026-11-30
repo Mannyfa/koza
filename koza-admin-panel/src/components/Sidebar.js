@@ -1,4 +1,5 @@
 import React from 'react';
+import InstallApp from './InstallApp';
 import { ChartIcon, LearnIcon, OrdersIcon, ProductsIcon, SettingsIcon, XIcon } from './Icons';
 
 const Sidebar = ({ current, setPage, isOpen, setIsOpen, adminRole }) => (
@@ -51,6 +52,9 @@ const Sidebar = ({ current, setPage, isOpen, setIsOpen, adminRole }) => (
                     </button>
                 )}
             </nav>
+            <div className="mt-6 pt-4 border-t border-slate-700">
+                <InstallApp onDone={() => setIsOpen(false)} />
+            </div>
         </div>
     </>
 );
