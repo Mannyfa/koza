@@ -29,6 +29,12 @@ export const slugify = (text = '') =>
 /** True when the admin "Out of Stock" switch is on or the stock count has reached 0. */
 export const isOutOfStock = (product) => product.isOutOfStock === true || product.stockAmount === 0;
 
+/** Sort comparator: products in stock before sold-out ones (0 when both are the same). */
+export const byStock = (a, b) => Number(isOutOfStock(a)) - Number(isOutOfStock(b));
+
+/** Copy of the list with sold-out products moved to the end, keeping the order otherwise. */
+export const inStockFirst = (products) => [...products].sort(byStock);
+
 /**
  * Unique, readable URL slug for a product page, e.g. "storm-100ml-a1b2c3".
  * Several products share a name, so the size and the end of the id keep each address unique.

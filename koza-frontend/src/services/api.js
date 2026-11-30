@@ -1,4 +1,5 @@
 import { API_URL, STORAGE_KEYS } from '../config/constants';
+import { inStockFirst } from '../utils/formatters';
 import { getItem } from '../utils/storage';
 
 const getToken = () => getItem(STORAGE_KEYS.TOKEN);
@@ -35,10 +36,11 @@ const request = async (endpoint, { method = 'GET', body, auth = false } = {}) =>
 };
 
 // --- Products ---
+// Sold-out products go to the end of every list (home page, shop, related products)
 const normaliseProducts = (products) =>
-    products
+    inStockFirst(products
         .filter((product) => product.isActive !== false)
-        .map((product) => ({ ...product, id: product._id || product.id }));
+        .map((product) => ({ ...product, id: product._id || product.id })));
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

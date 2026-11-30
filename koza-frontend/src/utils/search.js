@@ -1,4 +1,5 @@
 // Product search used by the header suggestions and the search page.
+import { byStock } from './formatters';
 
 const normalise = (text) =>
     String(text || '')
@@ -38,7 +39,7 @@ export const searchProducts = (products, query, limit = Infinity) => {
     }
 
     return scored
-        .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name))
+        .sort((a, b) => byStock(a.product, b.product) || b.score - a.score || a.product.name.localeCompare(b.product.name))
         .slice(0, limit)
         .map((entry) => entry.product);
 };

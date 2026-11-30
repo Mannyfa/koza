@@ -1,4 +1,4 @@
-import { getEffectivePrice, isOutOfStock } from './formatters';
+import { byStock, getEffectivePrice, isOutOfStock } from './formatters';
 
 export const SORT_OPTIONS = [
     { value: 'featured', label: 'Featured' },
@@ -30,14 +30,13 @@ export const applyFilters = (products, { category, sort, inStockOnly, onSaleOnly
     );
 
     const byPrice = (a, b) => getEffectivePrice(a) - getEffectivePrice(b);
-    switch (sort) {
-        case 'price-asc': list = [...list].sort(byPrice); break;
-        case 'price-desc': list = [...list].sort((a, b) => byPrice(b, a)); break;
-        case 'name-asc': list = [...list].sort((a, b) => a.name.localeCompare(b.name)); break;
-        case 'discount': list = [...list].sort((a, b) => (b.discountPercentage || 0) - (a.discountPercentage || 0)); break;
-        default:
-            // Featured: keep catalogue order but push sold-out items to the end
-            list = [...list].sort((a, b) => Number(isOutOfStock(a)) - Number(isOutOfStock(b)));
-    }
-    return list;
+    const orderings = {
+        'price-asc': byPrice,
+        'price-desc': (a, b) => byPrice(b, a),
+        'name-asc': (a, b) => a.name.localeCompare(b.name),
+        discount: (a, b) => (b.discountPercentage || 0) - (a.discountPercentage || 0),
+    };
+    const order = orderings[sort] || (() => 0); // featured: keep catalogue order
+    // Whatever the sort, sold-out products always come after the ones customers can buy
+    return [...list].sort((a, b) => byStock(a, b) || order(a, b));
 };

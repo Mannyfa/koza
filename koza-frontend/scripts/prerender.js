@@ -77,7 +77,8 @@ const fetchProducts = async () => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             const products = (json.data && json.data.products) || [];
-            return products.filter((p) => p.isActive !== false && p.name);
+            return products.filter((p) => p.isActive !== false && p.name)
+                .sort((a, b) => Number(isOutOfStock(a)) - Number(isOutOfStock(b))); // in-stock first, like the live site
         } catch (error) {
             console.warn(`  prerender: fetching products failed (attempt ${attempt}/4): ${error.message}`);
             if (attempt < 4) await new Promise((r) => setTimeout(r, 5000 * attempt));

@@ -9,8 +9,8 @@ const products = [
 ];
 
 describe('searchProducts', () => {
-    test('ranks name matches above description matches', () => {
-        expect(searchProducts(products, 'oud').map((p) => p.id)).toEqual(['4', '1', '3']);
+    test('ranks name matches above description matches, in-stock first', () => {
+        expect(searchProducts(products, 'oud').map((p) => p.id)).toEqual(['1', '4', '3']);
     });
     test('every word must match, across fields', () => {
         expect(searchProducts(products, 'perfume 100ml').map((p) => p.id)).toEqual(['1']);
@@ -34,10 +34,38 @@ describe('shop filters', () => {
         expect(applyFilters(products, { ...DEFAULT_FILTERS, inStockOnly: true }).map((p) => p.id)).toEqual(['1', '2']);
         expect(applyFilters(products, { ...DEFAULT_FILTERS, onSaleOnly: true }).map((p) => p.id)).toEqual(['2']);
     });
-    test('sorting uses the discounted price and featured puts sold-out last', () => {
-        expect(applyFilters(products, { ...DEFAULT_FILTERS, sort: 'price-asc' }).map((p) => p.id)).toEqual(['2', '3', '4', '1']);
-        expect(applyFilters(products, { ...DEFAULT_FILTERS, sort: 'price-desc' }).map((p) => p.id)).toEqual(['1', '4', '3', '2']);
+    test('sorting uses the discounted price and always puts sold-out last', () => {
+        expect(applyFilters(products, { ...DEFAULT_FILTERS, sort: 'price-asc' }).map((p) => p.id)).toEqual(['2', '1', '3', '4']);
+        expect(applyFilters(products, { ...DEFAULT_FILTERS, sort: 'price-desc' }).map((p) => p.id)).toEqual(['1', '2', '4', '3']);
         expect(applyFilters(products, DEFAULT_FILTERS).map((p) => p.id)).toEqual(['1', '2', '3', '4']);
         expect(products.map((p) => p.id)).toEqual(['1', '2', '3', '4']); // input not mutated
+    });
+});
+
+describe('sold-out products come last', () => {
+    const { inStockFirst } = require('./formatters');
+    const items = [
+        { id: 'a', name: 'Amber', price: 100, isOutOfStock: true },
+        { id: 'b', name: 'Bloom', price: 300 },
+        { id: 'c', name: 'Cedar', price: 200, stockAmount: 0 },
+        { id: 'd', name: 'Dusk', price: 50 },
+    ];
+    const ids = (list) => list.map((p) => p.id).join('');
+
+    test('keeps the catalogue order otherwise (home page)', () => {
+        expect(ids(inStockFirst(items))).toBe('bdac');
+        expect(ids(items)).toBe('abcd'); // input untouched
+    });
+
+    test('applies under every shop sort', () => {
+        const run = (sort) => ids(applyFilters(items, { ...DEFAULT_FILTERS, sort }));
+        expect(run('featured')).toBe('bdac');
+        expect(run('price-asc')).toBe('dbac');
+        expect(run('price-desc')).toBe('bdca');
+        expect(run('name-asc')).toBe('bdac');
+    });
+
+    test('search shows matches in stock first', () => {
+        expect(ids(searchProducts(items, 'd'))).toBe('dc'); // Cedar matches, but is sold out
     });
 });
