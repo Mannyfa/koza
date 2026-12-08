@@ -5,7 +5,7 @@ import Modal from '../components/Modal';
 import { EyeIcon, SearchIcon } from '../components/Icons';
 import { canManage, ORDER_STATUSES, STATUS_STYLES } from '../config';
 import useCachedResource from '../hooks/useCachedResource';
-import { downloadCsv, getImageUrl } from '../utils/helpers';
+import { downloadCsv, formatOrderDate, getImageUrl } from '../utils/helpers';
 
 const loadOrders = async () => (await api('/orders')).data.orders;
 const orderNumber = (order) => (order.id ? String(order.id).slice(-6).toUpperCase() : 'N/A');
@@ -66,7 +66,7 @@ const OrdersPage = ({ adminRole }) => {
         const header = ['Order #', 'Date', 'Status', 'Customer', 'Email', 'Phone', 'Address', 'City', 'State', 'Items', 'Total (NGN)', 'Paystack reference'];
         const rows = visibleOrders.map((o) => [
             orderNumber(o),
-            o.date ? new Date(o.date).toLocaleString('en-NG') : '',
+            formatOrderDate(o.date),
             o.status,
             o.customer?.name, o.customer?.email, o.customer?.phone,
             o.customer?.address, o.customer?.city, o.customer?.state,
@@ -112,10 +112,11 @@ const OrdersPage = ({ adminRole }) => {
 
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left min-w-[800px]">
+                    <table className="w-full text-left min-w-[920px]">
                         <thead className="bg-slate-50 border-b">
                             <tr>
                                 <th className="p-3 sm:p-4 font-semibold text-sm sm:text-base">Order ID</th>
+                                <th className="p-3 sm:p-4 font-semibold text-sm sm:text-base">Date</th>
                                 <th className="p-3 sm:p-4 font-semibold text-sm sm:text-base">Customer</th>
                                 <th className="p-3 sm:p-4 font-semibold text-sm sm:text-base">Total</th>
                                 <th className="p-3 sm:p-4 font-semibold text-sm sm:text-base">Status</th>
@@ -127,6 +128,7 @@ const OrdersPage = ({ adminRole }) => {
                             {visibleOrders.map(order => (
                                 <tr key={order.id} className="hover:bg-slate-50 transition">
                                     <td className="p-3 sm:p-4 text-sm sm:text-base">#{orderNumber(order)}</td>
+                                    <td className="p-3 sm:p-4 text-xs sm:text-sm text-slate-600 whitespace-nowrap">{formatOrderDate(order.date) || '—'}</td>
                                     <td className="p-3 sm:p-4">
                                         <div className="font-medium text-sm sm:text-base">{order.customer.name}</div>
                                         <div className="text-xs text-slate-500">{order.customer.email}</div>
@@ -157,7 +159,7 @@ const OrdersPage = ({ adminRole }) => {
                                 </tr>
                             ))}
                             {visibleOrders.length === 0 && (
-                                <tr><td colSpan="6" className="p-8 text-center text-gray-500">{orders.length ? 'No orders match these filters.' : 'No orders yet.'}</td></tr>
+                                <tr><td colSpan="7" className="p-8 text-center text-gray-500">{orders.length ? 'No orders match these filters.' : 'No orders yet.'}</td></tr>
                             )}
                         </tbody>
                     </table>
@@ -174,6 +176,11 @@ const OrdersPage = ({ adminRole }) => {
                         </h2>
                         
                         <div className="space-y-5">
+                            <div className="flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border">
+                                <h3 className="font-semibold text-sm text-slate-800 uppercase tracking-wide">Order Placed</h3>
+                                <p className="text-sm text-slate-700 text-right">{formatOrderDate(selectedOrder.date) || 'Date not recorded'}</p>
+                            </div>
+
                             <div className="bg-slate-50 p-3 rounded-lg border">
                                 <h3 className="font-semibold text-sm text-slate-800 mb-2 uppercase tracking-wide">Customer Info</h3>
                                 <div className="text-sm space-y-1 text-slate-600">

@@ -4,7 +4,7 @@ import { pageMotionProps } from '../animations/variants';
 import PageHeader from '../components/common/PageHeader';
 import { trackOrder } from '../services/api';
 import { btnPrimary, card, inputUnderline, linkUnderline, pageShell } from '../styles/classNames';
-import { formatDate, formatPrice, getImageUrl } from '../utils/formatters';
+import { formatOrderDate, formatPrice, getImageUrl } from '../utils/formatters';
 
 const STEPS = ['Processing', 'Shipped', 'Delivered'];
 const STEP_TEXT = {
@@ -80,7 +80,7 @@ const TrackOrderPage = ({ onNavigate, initialEmail = '', initialOrderNumber = ''
                         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 border-b border-gray-200 dark:border-gray-800 pb-6 mb-8">
                             <div>
                                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.3em] mb-2">Order #{order.orderNumber}</p>
-                                <p className="text-sm text-[#111] dark:text-white">Placed {formatDate(order.date)}</p>
+                                <p className="text-sm text-[#111] dark:text-white">Placed on {formatOrderDate(order.date)}</p>
                                 {(order.city || order.state) && <p className="text-xs text-gray-500 mt-1">Delivering to {[order.city, order.state].filter(Boolean).join(', ')}</p>}
                             </div>
                             <p className="text-2xl font-medium text-[#111] dark:text-white">{formatPrice(order.total)}</p>

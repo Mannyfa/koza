@@ -147,3 +147,16 @@ test('settings shows whether payments can be confirmed and the webhook address',
     expect(screen.getByText(/rejected the secret key/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Webhook address')).toHaveValue('https://koza-2fkh.onrender.com/api/payments/webhook');
 });
+
+test('orders list and order details show when the order was placed', async () => {
+    const orders = [{ id: 'cccccccccccc333333', reference: 'R3', status: 'Delivered', total: 6000, date: '2026-12-08T10:37:00Z', customer: { name: 'Tolu', email: 't@x.com', phone: '0803', address: '20 Olorunishola', city: 'Lagos', state: 'Lagos' }, cart: [{ name: 'Storm', quantity: 1, price: 6000 }] }];
+    mockServer({ 'GET /orders': () => json(200, { data: { orders } }) });
+    renderWithFeedback(<OrdersPage adminRole="manager" />);
+
+    // 10:37 UTC is 11:37 am in Lagos
+    const row = (await screen.findByText('#333333')).closest('tr');
+    expect(within(row).getByText(/8 Dec 2026, 11:37\s?am/i)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: /View/ }));
+    expect(screen.getByText('Order Placed')).toBeInTheDocument();
+    expect(screen.getAllByText(/Tue, 8 Dec 2026, 11:37\s?am/i)).toHaveLength(2);
+});

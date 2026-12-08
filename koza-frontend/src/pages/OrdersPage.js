@@ -5,17 +5,23 @@ import EmptyState from '../components/common/EmptyState';
 import PageHeader from '../components/common/PageHeader';
 import { ReceiptIcon } from '../components/icons';
 import { card, pageShell } from '../styles/classNames';
-import { formatDate, formatPrice, getImageUrl } from '../utils/formatters';
+import { formatOrderDate, formatPrice, getImageUrl } from '../utils/formatters';
+import { orderNumberOf } from './OrderConfirmationPage';
 
 const OrderCard = ({ order, onNavigate }) => {
-    const orderId = (order._id || order.id || '').toString();
+    const placedOn = formatOrderDate(order.createdAt || order.date);
 
     return (
         <div className={`${card} p-8 lg:p-12 shadow-sm`}>
             <div className="flex flex-col md:flex-row md:justify-between items-start md:items-center border-b border-gray-200 dark:border-gray-800 pb-8 mb-8">
                 <div className="mb-6 md:mb-0">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.3em] mb-2">Order / {orderId.slice(-8)}</p>
-                    <p className="text-sm text-[#111] dark:text-white">{formatDate(order.createdAt || order.date)}</p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.3em] mb-2">Order #{orderNumberOf(order)}</p>
+                    {placedOn && (
+                        <p className="text-sm text-[#111] dark:text-white">
+                            <span className="text-gray-500">Placed on </span>
+                            <time dateTime={new Date(order.createdAt || order.date).toISOString()}>{placedOn}</time>
+                        </p>
+                    )}
                 </div>
                 <div className="text-left md:text-right">
                     <p className="text-2xl font-medium text-[#111] dark:text-white mb-2">{formatPrice(order.totalAmount || order.total)}</p>

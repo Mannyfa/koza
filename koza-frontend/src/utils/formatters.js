@@ -6,6 +6,15 @@ export const formatPrice = (price) =>
 export const formatDate = (dateString) =>
     new Date(dateString).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' });
 
+/** "8 December 2026 at 11:37 am" (Lagos time), or '' when the date is missing or invalid. */
+export const formatOrderDate = (dateString) => {
+    const d = dateString ? new Date(dateString) : null;
+    if (!d || Number.isNaN(d.getTime())) return '';
+    const day = d.toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' });
+    const time = d.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' });
+    return `${day} at ${time}`;
+};
+
 /** Resolves a product image path to a full URL, falling back to a placeholder. */
 export const getImageUrl = (path) => {
     if (!path) return PLACEHOLDER_IMAGE;

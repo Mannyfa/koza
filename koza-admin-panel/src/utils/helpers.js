@@ -28,3 +28,13 @@ export const downloadCsv = (filename, rows) => {
     link.remove();
     URL.revokeObjectURL(url);
 };
+
+/** "Mon, 8 Dec 2026, 11:37 am" in Lagos time, or '' when there is no date. */
+export const formatOrderDate = (date) => {
+    const d = date ? new Date(date) : null;
+    if (!d || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-NG', {
+        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos',
+    });
+};
