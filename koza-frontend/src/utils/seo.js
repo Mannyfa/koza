@@ -2,6 +2,7 @@
 // page being shown. The build-time pre-render writes the same tags into each
 // page's HTML; this keeps them right as visitors (and Google's renderer) navigate.
 
+import policies from '../data/policies.json';
 import { getEffectivePrice, getImageUrl, isOutOfStock, productSlug } from './formatters';
 
 export const SITE_NAME = 'Opevicky Scents';
@@ -13,6 +14,8 @@ const PAGE_META = {
     learn: { title: `Candle, Diffuser & Gypsum Training | ${SITE_NAME}`, description: 'Online and physical training in scented candle making, home and car diffusers, room sprays and gypsum craft. Learn a skill and start a business.', path: '/learn' },
     about: { title: `Our Story | ${SITE_NAME}`, description: 'How Opevicky Scents grew from one dozen bottles of perfume oil in 2020 into a trusted Nigerian fragrance brand.', path: '/about' },
     contact: { title: `Contact Us | ${SITE_NAME}`, description: 'Questions about a fragrance, an order or our training? Message Opevicky Scents on WhatsApp, email or our contact form.', path: '/contact' },
+    policies: { title: `${policies.business.metaTitle} | ${SITE_NAME}`, description: policies.business.description, path: policies.business.path },
+    delivery: { title: `${policies.delivery.metaTitle} | ${SITE_NAME}`, description: policies.delivery.description, path: policies.delivery.path },
     track: { title: `Track Your Order | ${SITE_NAME}`, description: 'Check the status of your Opevicky Scents order with your email and order number. No account needed.', path: '/track' },
 };
 

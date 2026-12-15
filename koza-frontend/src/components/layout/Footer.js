@@ -1,4 +1,5 @@
 import React from 'react';
+import policies from '../../data/policies.json';
 import { socialLinks } from '../../data/siteData';
 import { icons } from '../icons';
 import { openInstallPrompt } from '../common/InstallPrompt';
@@ -20,14 +21,21 @@ const footerColumns = [
             { label: 'Add to Home Screen', action: openInstallPrompt },
         ],
     },
+    {
+        heading: 'Policies',
+        links: [
+            { label: policies.delivery.navLabel, page: policies.delivery.page },
+            { label: policies.business.navLabel, page: policies.business.page },
+        ],
+    },
 ];
 
 // --- Footer: High End Minimalist ---
 const Footer = ({ onNavigate }) => (
     <footer className="bg-[#111] text-white pt-24 pb-12 border-t border-gray-900">
         <div className="max-w-screen-2xl mx-auto px-6 lg:px-12">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-16 mb-24">
-                <div className="col-span-1 md:col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-12 md:gap-16 mb-24">
+                <div className="col-span-1 sm:col-span-2">
                     <h2 className="text-2xl font-black tracking-[0.2em] uppercase mb-6">Opevicky</h2>
                     <p className="text-sm text-gray-500 max-w-sm leading-relaxed">
                         Curating the finest luxury fragrances. Elevate your presence and leave a lasting impression wherever you go.
@@ -39,7 +47,7 @@ const Footer = ({ onNavigate }) => (
                         <ul className="space-y-4">
                             {column.links.map((link) => (
                                 <li key={link.label}>
-                                    <button onClick={() => (link.action ? link.action() : onNavigate(link.page))} className="text-sm text-gray-300 hover:text-white transition-colors">{link.label}</button>
+                                    <button onClick={() => (link.action ? link.action() : onNavigate(link.page))} className="text-left text-sm text-gray-300 hover:text-white transition-colors">{link.label}</button>
                                 </li>
                             ))}
                         </ul>

@@ -1,0 +1,178 @@
+{
+  "_comment": "Wording for the Business Policy (/policies) and Delivery Information (/delivery) pages. Used by the website and by scripts/prerender.js. In each section, a string is a paragraph, a list of strings is a bulleted list, and { label, text } is a paragraph with a bold label.",
+  "business": {
+    "page": "policies",
+    "path": "/policies",
+    "navLabel": "Business Policy",
+    "title": "Opevicky Scents Business Policy",
+    "metaTitle": "Business Policy",
+    "description": "Opevicky Scents policies on returns and exchanges, payment, cancellations and refunds, delivery, privacy, pre-orders and product information.",
+    "intro": [],
+    "sections": [
+      {
+        "id": "returns",
+        "heading": "Returns, Refunds & Exchange Policy",
+        "blocks": [
+          "At Opevicky Scents, we encourage customers to carefully review their orders before completing payment.",
+          "We do not accept returns or exchanges for items ordered correctly and delivered as requested.",
+          "However, if an incorrect, defective or damaged item is delivered due to an error on our part, customers are eligible for an exchange.",
+          "Please contact us with clear pictures or videos of the affected item so we can review the issue and arrange a suitable resolution."
+        ]
+      },
+      {
+        "id": "payment",
+        "heading": "Payment Policy",
+        "blocks": [
+          "Full payment is required before an order can be processed or dispatched.",
+          "We currently do not accept Cash on Delivery (COD).",
+          "Please ensure that your payment is completed and confirmed before expecting your order to be processed."
+        ]
+      },
+      {
+        "id": "cancellation",
+        "heading": "Order Cancellation & Refund Policy",
+        "blocks": [
+          "Customers may request order cancellation before dispatch.",
+          "Once an order has been dispatched, cancellation requests will no longer be accepted as a standard cancellation.",
+          "Where a refund is approved, processing may take up to 10 business days.",
+          "Please note that delivery fees are non-refundable, as they cover logistics and delivery arrangements already made."
+        ]
+      },
+      {
+        "id": "processing-delivery",
+        "heading": "Order Processing & Delivery Policy",
+        "blocks": [
+          { "label": "Order Processing:", "text": "Orders typically require up to 4 hours for preparation before dispatch." },
+          { "label": "Lagos Deliveries:", "text": "Same-day delivery is available within Lagos, depending on the time the order is placed and delivery availability." },
+          { "label": "Deliveries Outside Lagos:", "text": "Orders delivered outside Lagos typically take 2–4 business days." },
+          "Delivery timelines may vary depending on the destination, courier availability and unforeseen circumstances.",
+          "Customers are advised to keep their phones accessible after dispatch, as our delivery rider or courier may call to arrange delivery.",
+          "Additional delivery charges may apply if an unsuccessful delivery requires another delivery attempt due to the customer’s unavailability or inability to receive the order."
+        ]
+      },
+      {
+        "id": "privacy",
+        "heading": "Privacy Policy",
+        "blocks": [
+          "At Opevicky Scents, we respect and value our customers’ privacy.",
+          "Personal information provided during purchases, including names, phone numbers, delivery addresses and order details, is handled with care and kept secure.",
+          "We do not sell customers’ personal information or share it with unauthorised third parties.",
+          "Customer information is only accessed or used where necessary to process orders, arrange deliveries, provide customer support and fulfil business obligations."
+        ]
+      },
+      {
+        "id": "terms",
+        "heading": "Terms & Conditions",
+        "blocks": [
+          "By placing an order on the Opevicky Scents website, customers agree to our website policies and shopping terms.",
+          [
+            "Customers are responsible for providing accurate contact information and delivery addresses.",
+            "All orders are subject to product availability.",
+            "Prices displayed on the website are subject to change without prior notice.",
+            "Orders are processed after full payment has been confirmed.",
+            "Customers should review product descriptions, sizes, quantities and other details before completing their orders.",
+            "Opevicky Scents reserves the right to correct pricing or product listing errors and communicate any necessary changes to affected customers."
+          ]
+        ]
+      },
+      {
+        "id": "availability",
+        "heading": "Product Availability Policy",
+        "blocks": [
+          "All products listed on our website are subject to availability.",
+          "Although we make efforts to keep our website updated, an item may occasionally become unavailable due to stock changes or high demand.",
+          "If a customer places an order for an item that is no longer available, we will contact them to discuss available options, including selecting another item or receiving a refund where applicable.",
+          "We appreciate your understanding and patience."
+        ]
+      },
+      {
+        "id": "pre-orders",
+        "heading": "Pre-Order Policy",
+        "blocks": [
+          "Opevicky Scents accepts pre-orders on selected products.",
+          "Pre-order items may require additional processing or waiting time before they are ready for dispatch.",
+          "Customers will be informed of the expected availability or delivery timeline before completing their pre-order.",
+          "Full payment is required for pre-orders unless otherwise stated.",
+          "Please note that pre-order timelines may vary depending on product availability and supply arrangements."
+        ]
+      },
+      {
+        "id": "damaged-items",
+        "heading": "Damaged or Incorrect Items Policy",
+        "blocks": [
+          "We take care to ensure that every order is properly checked before dispatch.",
+          "If you receive an incorrect, defective or damaged item due to an error on our part, please contact us as soon as possible with clear pictures or videos of the item and its packaging.",
+          "After reviewing and confirming the issue, we will arrange an exchange or suitable replacement at no additional product cost.",
+          "This policy applies to errors or damage attributable to Opevicky Scents."
+        ]
+      },
+      {
+        "id": "product-information",
+        "heading": "Product Information & Usage Policy",
+        "blocks": [
+          "At Opevicky Scents, we aim to provide accurate descriptions, product details and images to help customers make informed purchasing decisions.",
+          [
+            "Customers are encouraged to read product descriptions and check sizes, quantities, colours and other specifications before ordering.",
+            "Product colours may appear slightly different due to lighting, photography or screen settings.",
+            "Fragrance preferences and scent experiences may differ from person to person.",
+            "Customers should follow the recommended usage and safety instructions provided for products such as scented candles, room sprays, home diffusers and car diffusers.",
+            "Product images are provided to represent the items as accurately as possible. Actual packaging or presentation may occasionally vary."
+          ]
+        ]
+      }
+    ],
+    "closing": "Thank you for choosing Opevicky Scents."
+  },
+  "delivery": {
+    "page": "delivery",
+    "path": "/delivery",
+    "navLabel": "Delivery Information",
+    "title": "Delivery Information & Policy",
+    "metaTitle": "Delivery Information & Policy",
+    "description": "Same-day delivery in Lagos and 2–4 business days to other states. How Opevicky Scents deliveries, delivery calls and failed delivery charges work.",
+    "intro": ["At Opevicky Scents, we aim to ensure that your orders are delivered safely and on time."],
+    "sections": [
+      {
+        "id": "lagos",
+        "heading": "Lagos Deliveries",
+        "blocks": [[
+          "Same-day delivery is available within Lagos, depending on the time your order is placed and delivery availability.",
+          "Orders placed later in the day may be scheduled for delivery the next business day."
+        ]]
+      },
+      {
+        "id": "outside-lagos",
+        "heading": "Deliveries Outside Lagos",
+        "blocks": [[
+          "Deliveries to other states typically take 2–4 business days, depending on the destination and courier service.",
+          "Delivery timelines may vary due to location, public holidays or unforeseen circumstances."
+        ]]
+      },
+      {
+        "id": "delivery-calls",
+        "heading": "Delivery Calls & Customer Availability",
+        "blocks": [[
+          "Once your order has been dispatched, kindly keep your phone accessible.",
+          "Our delivery rider or courier will contact you using the phone number provided at checkout to arrange delivery.",
+          "Please ensure that your phone number and delivery address are correct and active."
+        ]]
+      },
+      {
+        "id": "failed-delivery",
+        "heading": "Failed Delivery & Additional Charges",
+        "blocks": [[
+          "Kindly ensure you are available to receive your order once it has been dispatched.",
+          "If delivery is unsuccessful because you are unreachable, unavailable or unable to receive your order, an additional delivery fee may apply for a second delivery attempt."
+        ]]
+      },
+      {
+        "id": "notice",
+        "heading": "Important Notice",
+        "blocks": [
+          "Please note that delivery fees are separate from product prices unless otherwise stated. Delivery timelines are estimates and may be affected by circumstances beyond our control."
+        ]
+      }
+    ],
+    "closing": "Thank you for shopping with Opevicky Scents."
+  }
+}

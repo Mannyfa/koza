@@ -8,7 +8,7 @@ import Header from './components/layout/Header';
 import MobileMenu from './components/layout/MobileMenu';
 import Footer from './components/layout/Footer';
 import {
-    AboutPage, AuthPage, CartPage, CheckoutPage, ContactPage, HomePage, LearnPage, OrderConfirmationPage,
+    AboutPage, AuthPage, CartPage, CheckoutPage, ContactPage, HomePage, LearnPage, OrderConfirmationPage, PolicyPage,
     OrdersPage, ProductDetailPage, SearchPage, ShopPage, TrackOrderPage, WishlistPage,
 } from './pages';
 
@@ -207,6 +207,8 @@ export default function App() {
         switch (currentPage) {
             case 'learn': return <LearnPage currentUser={currentUser} />;
             case 'about': return <AboutPage />;
+            case 'policies':
+            case 'delivery': return <PolicyPage page={currentPage} onNavigate={navigate} />;
             case 'shop': return <ShopPage {...productListProps} />;
             case 'search':
                 return <SearchPage searchResults={searchResults} query={searchQuery} onSearch={handleSearch} loading={loading} currentUser={currentUser} onProductClick={handleProductClick} onToggleWishlist={handleToggleWishlist} />;

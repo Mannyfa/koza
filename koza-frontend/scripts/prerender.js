@@ -22,6 +22,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const policies = require('../src/data/policies.json');
 
 const BUILD_DIR = path.join(__dirname, '..', 'build');
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'https://koza-2fkh.onrender.com').replace(/\/$/, '');
@@ -59,6 +60,22 @@ const formatPrice = (n) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const escapeHtml = (v) => String(v == null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const plainText = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+
+// Business Policy and Delivery pages, from the same wording the website shows
+const policyBlockHtml = (block) => {
+    if (Array.isArray(block)) return `<ul>${block.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    if (block && typeof block === 'object') return `<p><strong>${escapeHtml(block.label)}</strong> ${escapeHtml(block.text)}</p>`;
+    return `<p>${escapeHtml(block)}</p>`;
+};
+const policyPage = (policy) => ({
+    urlPath: policy.path,
+    title: `${policy.metaTitle} | ${SITE_NAME}`,
+    description: policy.description,
+    body: `<h1>${escapeHtml(policy.title)}</h1>
+${policy.intro.map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
+${policy.sections.map((section, i) => `<h2>${i + 1}. ${escapeHtml(section.heading)}</h2>${section.blocks.map(policyBlockHtml).join('')}`).join('\n')}
+<p>${escapeHtml(policy.closing)}</p>`,
+});
 const truncate = (v, max = 160) => {
     const t = plainText(v);
     return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
@@ -238,6 +255,8 @@ ${categories.length ? `<h2>Shop by category</h2><p>${categories.map(escapeHtml).
             description: 'Check the status of your Opevicky Scents order with your email and order number. No account needed.',
             body: '<h1>Track Your Order</h1><p>Enter the email you used at checkout and the order number from your confirmation email.</p>',
         },
+        policyPage(policies.business),
+        policyPage(policies.delivery),
     ];
 };
 
