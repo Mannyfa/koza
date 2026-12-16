@@ -3,11 +3,12 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { api } from '../api/client';
 import { STATUS_STYLES } from '../config';
 import useCachedResource from '../hooks/useCachedResource';
-import { getImageUrl } from '../utils/helpers';
+import { openOrdersFiltered } from './OrdersPage';
+import { formatOrderDate, getImageUrl } from '../utils/helpers';
 
 const EMPTY = {
     totalRevenue: 0, totalOrders: 0, averageOrderValue: 0, chartData: [],
-    statusCounts: {}, topProducts: [], lowStock: [], lowStockThreshold: 3, categoryRevenue: [],
+    statusCounts: {}, topProducts: [], lowStock: [], lowStockThreshold: 3, categoryRevenue: [], refundsDue: [],
 };
 const loadAnalytics = async () => ({ ...EMPTY, ...(await api('/analytics')) });
 
@@ -68,6 +69,36 @@ const AnalyticsPage = ({ setPage }) => {
                 <StatCard label="Average Order" value={`₦${displayAverage.toLocaleString()}`} />
                 <StatCard label="Open Orders" value={openOrders} tone={openOrders ? 'text-amber-600' : 'text-slate-900'} hint="Processing + shipped" />
             </div>
+
+            {/* Cancelled orders that still have to be refunded on Paystack */}
+            {data.refundsDue.length > 0 && (
+                <div className="bg-amber-50 p-5 sm:p-6 rounded-xl shadow-sm border border-amber-200" role="region" aria-label="Refunds to make">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4">
+                        <div>
+                            <h3 className="font-bold text-amber-900">
+                                Refunds to make: {data.refundsDue.length} · ₦{data.refundsDue.reduce((sum, r) => sum + r.total, 0).toLocaleString()}
+                            </h3>
+                            <p className="text-xs text-amber-800 mt-1">Cancelled orders. Refund each one in Paystack (customers were told 1 to 2 weeks), then mark it refunded on the order.</p>
+                        </div>
+                        {setPage && (
+                            <button onClick={() => { openOrdersFiltered('Refund due'); setPage('orders'); }} className="text-sm font-medium text-amber-900 underline whitespace-nowrap self-start">
+                                Open in Orders →
+                            </button>
+                        )}
+                    </div>
+                    <ul className="divide-y divide-amber-200">
+                        {data.refundsDue.map((r) => (
+                            <li key={r.id} className="py-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
+                                <span className="font-medium text-slate-800">#{r.orderNumber} · {r.customerName}</span>
+                                <span className="text-slate-600">
+                                    {r.cancelledBy === 'customer' ? 'Cancelled by customer' : 'Cancelled by admin'}
+                                    {r.cancelledAt ? `, ${formatOrderDate(r.cancelledAt)}` : ''} · <strong className="text-slate-900">₦{Number(r.total).toLocaleString()}</strong>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
 
             {/* Orders by status */}
             <div className="bg-white p-5 sm:p-6 rounded-xl shadow-sm border border-gray-100">

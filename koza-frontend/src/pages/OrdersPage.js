@@ -4,11 +4,12 @@ import { pageMotionProps } from '../animations/variants';
 import EmptyState from '../components/common/EmptyState';
 import PageHeader from '../components/common/PageHeader';
 import { ReceiptIcon } from '../components/icons';
+import CancelOrder, { RefundStatus } from '../components/orders/CancelOrder';
 import { card, pageShell } from '../styles/classNames';
 import { formatOrderDate, formatPrice, getImageUrl } from '../utils/formatters';
 import { orderNumberOf } from './OrderConfirmationPage';
 
-const OrderCard = ({ order, onNavigate }) => {
+const OrderCard = ({ order, onNavigate, onCancelOrder }) => {
     const placedOn = formatOrderDate(order.createdAt || order.date);
 
     return (
@@ -25,11 +26,18 @@ const OrderCard = ({ order, onNavigate }) => {
                 </div>
                 <div className="text-left md:text-right">
                     <p className="text-2xl font-medium text-[#111] dark:text-white mb-2">{formatPrice(order.totalAmount || order.total)}</p>
-                    <span className="inline-block border border-[#111] dark:border-white text-[#111] dark:text-white px-3 py-1 text-[10px] tracking-widest uppercase">
+                    <span className={`inline-block border px-3 py-1 text-[10px] tracking-widest uppercase ${order.status === 'Cancelled' ? 'border-red-400 text-red-600 dark:text-red-400' : 'border-[#111] dark:border-white text-[#111] dark:text-white'}`}>
                         {order.status || 'Processing'}
                     </span>
                 </div>
             </div>
+
+            {(order.status === 'Cancelled' || (order.status === 'Processing' && onCancelOrder)) && (
+                <div className="mb-8">
+                    <RefundStatus order={order} />
+                    {onCancelOrder && <CancelOrder order={order} onCancel={(reason) => onCancelOrder(order, reason)} />}
+                </div>
+            )}
 
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">
                 {(order.cart || []).map((item, i) => (
@@ -51,7 +59,7 @@ const OrderCard = ({ order, onNavigate }) => {
     );
 };
 
-const OrdersPage = ({ orders, onNavigate }) => (
+const OrdersPage = ({ orders, onNavigate, onCancelOrder }) => (
     <motion.div {...pageMotionProps} className={pageShell}>
         <div className="max-w-screen-xl mx-auto px-6 lg:px-12">
             <PageHeader title="Order History" />
@@ -66,7 +74,7 @@ const OrdersPage = ({ orders, onNavigate }) => (
             ) : (
                 <div className="space-y-12">
                     {orders.map((order, i) => (
-                        <OrderCard key={order._id || order.id || i} order={order} onNavigate={onNavigate} />
+                        <OrderCard key={order._id || order.id || i} order={order} onNavigate={onNavigate} onCancelOrder={onCancelOrder} />
                     ))}
                 </div>
             )}

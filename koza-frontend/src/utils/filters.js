@@ -8,7 +8,7 @@ export const SORT_OPTIONS = [
     { value: 'discount', label: 'Biggest Discount' },
 ];
 
-export const DEFAULT_FILTERS = { category: 'All', sort: 'featured', inStockOnly: false, onSaleOnly: false };
+export const DEFAULT_FILTERS = { category: 'All', sort: 'featured', inStockOnly: false, outOfStockOnly: false, onSaleOnly: false };
 
 /** Categories that actually have products, in a stable order, with counts. */
 export const getCategoryCounts = (products) => {
@@ -22,10 +22,11 @@ export const getCategoryCounts = (products) => {
 };
 
 /** Applies category / stock / sale filters, then sorting. Never mutates the input. */
-export const applyFilters = (products, { category, sort, inStockOnly, onSaleOnly }) => {
+export const applyFilters = (products, { category, sort, inStockOnly, outOfStockOnly, onSaleOnly }) => {
     let list = products.filter((p) =>
         (category === 'All' || p.category === category) &&
         (!inStockOnly || !isOutOfStock(p)) &&
+        (!outOfStockOnly || isOutOfStock(p)) &&
         (!onSaleOnly || p.discountPercentage > 0)
     );
 

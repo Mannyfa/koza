@@ -8,6 +8,13 @@ import useCachedResource from '../hooks/useCachedResource';
 import { downloadCsv, formatOrderDate, getImageUrl } from '../utils/helpers';
 
 const loadOrders = async () => (await api('/orders')).data.orders;
+const REFUND_DUE = 'Refund due';
+const needsRefund = (o) => o.status === 'Cancelled' && o.refundStatus === 'Pending';
+
+// Lets the dashboard open this page already showing the refunds still to make
+let initialFilter = 'All';
+export const openOrdersFiltered = (filter) => { initialFilter = filter; };
+
 const orderNumber = (order) => (order.id ? String(order.id).slice(-6).toUpperCase() : 'N/A');
 
 const OrdersPage = ({ adminRole }) => {
@@ -16,18 +23,24 @@ const OrdersPage = ({ adminRole }) => {
     const orders = useMemo(() => data || [], [data]);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [updatingId, setUpdatingId] = useState(null);
-    const [statusFilter, setStatusFilter] = useState('All');
+    const [statusFilter, setStatusFilter] = useState(() => {
+        const filter = initialFilter;
+        initialFilter = 'All';
+        return filter;
+    });
+    const [refundingId, setRefundingId] = useState(null);
     const [search, setSearch] = useState('');
 
     const counts = useMemo(() => orders.reduce((acc, o) => {
         acc[o.status] = (acc[o.status] || 0) + 1;
+        if (needsRefund(o)) acc[REFUND_DUE] = (acc[REFUND_DUE] || 0) + 1;
         return acc;
     }, {}), [orders]);
 
     const visibleOrders = useMemo(() => {
         const q = search.trim().toLowerCase().replace(/^#/, '');
         return orders.filter((o) =>
-            (statusFilter === 'All' || o.status === statusFilter) &&
+            (statusFilter === 'All' || (statusFilter === REFUND_DUE ? needsRefund(o) : o.status === statusFilter)) &&
             (!q || [orderNumber(o), o.customer?.name, o.customer?.email, o.customer?.phone, o.reference]
                 .some((field) => String(field || '').toLowerCase().includes(q)))
         );
@@ -38,7 +51,7 @@ const OrdersPage = ({ adminRole }) => {
         if (status === 'Cancelled') {
             const ok = await confirm({
                 title: `Cancel order #${orderNumber(order)}?`,
-                message: 'The customer will be emailed and the items will be added back to stock.',
+                message: 'The customer will be emailed, the items will be added back to stock, and the order will be listed as needing a refund on Paystack.',
                 confirmLabel: 'Cancel order',
                 cancelLabel: 'Keep order',
                 tone: 'danger',
@@ -51,7 +64,11 @@ const OrdersPage = ({ adminRole }) => {
         setOrders((list) => (list || []).map((o) => (o.id === order.id ? { ...o, status } : o)));
         setUpdatingId(order.id);
         try {
-            await api(`/orders/${order.id}/status`, { method: 'PATCH', body: { status } });
+            const result = await api(`/orders/${order.id}/status`, { method: 'PATCH', body: { status } });
+            const saved = (result && result.order) || {};
+            // Keep the cancellation and refund details the server worked out
+            const patch = { cancelledBy: saved.cancelledBy || null, cancelledAt: saved.cancelledAt, refundStatus: saved.refundStatus || null };
+            setOrders((list) => (list || []).map((o) => (o.id === order.id ? { ...o, ...patch } : o)));
             const stockNote = status === 'Cancelled' ? ' Stock returned to the shelf.' : '';
             notify(`Order #${orderNumber(order)} marked ${status}. Customer emailed.${stockNote}`);
         } catch (err) {
@@ -59,6 +76,28 @@ const OrdersPage = ({ adminRole }) => {
             notify(err.message, 'error');
         } finally {
             setUpdatingId(null);
+        }
+    };
+
+    const markRefunded = async (order) => {
+        const ok = await confirm({
+            title: `Mark order #${orderNumber(order)} as refunded?`,
+            message: `Only do this after you have refunded ₦${Number(order.total || 0).toLocaleString()} in the Paystack dashboard (Transactions → reference ${order.reference} → Refund). The customer will be emailed that their refund has been sent.`,
+            confirmLabel: 'Mark as refunded',
+            cancelLabel: 'Not yet',
+        });
+        if (!ok) return;
+        setRefundingId(order.id);
+        try {
+            const result = await api(`/orders/${order.id}/refund`, { method: 'PATCH' });
+            const update = { refundStatus: 'Refunded', refundedAt: result?.order?.refundedAt || new Date().toISOString() };
+            setOrders((list) => (list || []).map((o) => (o.id === order.id ? { ...o, ...update } : o)));
+            setSelectedOrder((current) => (current && current.id === order.id ? { ...current, ...update } : current));
+            notify(`Order #${orderNumber(order)} marked as refunded. Customer emailed.`);
+        } catch (err) {
+            notify(err.message, 'error');
+        } finally {
+            setRefundingId(null);
         }
     };
 
@@ -95,7 +134,7 @@ const OrdersPage = ({ adminRole }) => {
 
             <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between mb-4">
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-                    {['All', ...ORDER_STATUSES].map((s) => (
+                    {['All', ...ORDER_STATUSES, REFUND_DUE].map((s) => (
                         <button key={s} onClick={() => setStatusFilter(s)} aria-pressed={statusFilter === s}
                             className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${statusFilter === s ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-gray-300 hover:border-slate-500'}`}>
                             {s} <span className="opacity-60">{s === 'All' ? orders.length : counts[s] || 0}</span>
@@ -138,6 +177,16 @@ const OrdersPage = ({ adminRole }) => {
                                         <span className={`px-2 py-1 rounded-full text-xs font-bold whitespace-nowrap ${STATUS_STYLES[order.status] || STATUS_STYLES.Processing}`}>
                                             {order.status}
                                         </span>
+                                        {order.status === 'Cancelled' && (
+                                            <div className="mt-1.5 space-y-1">
+                                                {order.cancelledBy === 'customer' && <p className="text-[11px] font-semibold text-red-700 whitespace-nowrap">By customer</p>}
+                                                {order.refundStatus && (
+                                                    <p className={`text-[11px] font-bold whitespace-nowrap ${order.refundStatus === 'Pending' ? 'text-amber-700' : 'text-green-700'}`}>
+                                                        {order.refundStatus === 'Pending' ? '↩ Refund due' : '✓ Refunded'}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="p-3 sm:p-4">
                                         <button 
@@ -180,6 +229,31 @@ const OrdersPage = ({ adminRole }) => {
                                 <h3 className="font-semibold text-sm text-slate-800 uppercase tracking-wide">Order Placed</h3>
                                 <p className="text-sm text-slate-700 text-right">{formatOrderDate(selectedOrder.date) || 'Date not recorded'}</p>
                             </div>
+
+                            {selectedOrder.status === 'Cancelled' && (
+                                <div className={`p-3 rounded-lg border ${needsRefund(selectedOrder) ? 'bg-amber-50 border-amber-200' : 'bg-slate-50'}`}>
+                                    <h3 className="font-semibold text-sm text-slate-800 mb-2 uppercase tracking-wide">Cancellation</h3>
+                                    <div className="text-sm space-y-1 text-slate-600">
+                                        <p><strong className="text-slate-800">Cancelled by:</strong> {selectedOrder.cancelledBy === 'customer' ? 'The customer (from the website)' : selectedOrder.cancelledBy === 'admin' ? 'Admin' : 'Not recorded'}</p>
+                                        {selectedOrder.cancelledAt && <p><strong className="text-slate-800">When:</strong> {formatOrderDate(selectedOrder.cancelledAt)}</p>}
+                                        {selectedOrder.cancelReason && <p><strong className="text-slate-800">Reason:</strong> {selectedOrder.cancelReason}</p>}
+                                        <p>
+                                            <strong className="text-slate-800">Refund:</strong>{' '}
+                                            {selectedOrder.refundStatus === 'Refunded'
+                                                ? `Refunded${selectedOrder.refundedAt ? ` on ${formatOrderDate(selectedOrder.refundedAt)}` : ''}`
+                                                : selectedOrder.refundStatus === 'Pending'
+                                                    ? `₦${Number(selectedOrder.total || 0).toLocaleString()} still to refund on Paystack (customer was told 1 to 2 weeks)`
+                                                    : 'Not tracked for this order'}
+                                        </p>
+                                    </div>
+                                    {needsRefund(selectedOrder) && canManage(adminRole) && (
+                                        <button onClick={() => markRefunded(selectedOrder)} disabled={refundingId === selectedOrder.id}
+                                            className="mt-3 w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium hover:bg-slate-800 disabled:opacity-50">
+                                            {refundingId === selectedOrder.id ? 'Saving…' : 'Mark as refunded'}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="bg-slate-50 p-3 rounded-lg border">
                                 <h3 className="font-semibold text-sm text-slate-800 mb-2 uppercase tracking-wide">Customer Info</h3>

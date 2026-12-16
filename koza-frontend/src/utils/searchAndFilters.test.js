@@ -69,3 +69,12 @@ describe('sold-out products come last', () => {
         expect(ids(searchProducts(items, 'd'))).toBe('dc'); // Cedar matches, but is sold out
     });
 });
+
+test('out-of-stock filter shows only sold-out products', () => {
+    const items = [
+        { id: 'a', name: 'Amber', price: 100, isOutOfStock: true },
+        { id: 'b', name: 'Bloom', price: 300 },
+        { id: 'c', name: 'Cedar', price: 200, stockAmount: 0 },
+    ];
+    expect(applyFilters(items, { ...DEFAULT_FILTERS, outOfStockOnly: true }).map((p) => p.id)).toEqual(['a', 'c']);
+});

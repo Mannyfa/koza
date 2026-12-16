@@ -135,5 +135,13 @@ export const verifyEnrollment = (reference, courseId, format, student) =>
 export const trackOrder = (email, orderNumber) =>
     request('/orders/track', { method: 'POST', body: { email, orderNumber } });
 
+/** Signed-in customer cancels one of their orders (only before dispatch). */
+export const cancelMyOrder = (orderId, reason) =>
+    request(`/orders/${orderId}/cancel`, { method: 'POST', body: { reason }, auth: true });
+
+/** Guest cancels using the same details as order tracking. */
+export const cancelTrackedOrder = (email, orderNumber, reason) =>
+    request('/orders/track/cancel', { method: 'POST', body: { email, orderNumber, reason } });
+
 export const sendContactMessage = (message) =>
     request('/contact', { method: 'POST', body: message });

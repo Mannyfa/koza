@@ -108,8 +108,15 @@ const orderSchema = new mongoose.Schema({
     status: { type: String, default: 'Processing' },
     date: { type: Date, default: Date.now },
     stockDeducted: { type: Boolean, default: false }, // stock was taken off when the order was paid
-    stockRestored: { type: Boolean, default: false }  // stock was put back because the order was cancelled
+    stockRestored: { type: Boolean, default: false }, // stock was put back because the order was cancelled
+    // Cancellation and refund (paid orders that are cancelled must be refunded on Paystack)
+    cancelledBy: { type: String, enum: ['customer', 'admin', null], default: null },
+    cancelledAt: Date,
+    cancelReason: String,
+    refundStatus: { type: String, enum: ['Pending', 'Refunded', null], default: null },
+    refundedAt: Date,
 });
+orderSchema.index({ refundStatus: 1 }); // dashboard: refunds still to make
 orderSchema.index({ 'customer.email': 1, date: -1 }); // my-orders and guest tracking
 orderSchema.index({ date: -1 });                       // admin order list and analytics
 const Order = mongoose.model('Order', orderSchema);
@@ -214,6 +221,9 @@ const sendEmailJS = (templateParams) => {
         req.end();
     });
 };
+
+// Shown to customers wherever they can cancel, and in the cancellation email
+const REFUND_TIME_NOTE = 'Refunds take 1 to 2 weeks after cancellation.';
 
 const sendStatusEmail = async (order, status) => {
     const shortOrderId = (order._id || order.id || 'ORDER').toString().slice(-6).toUpperCase();
@@ -332,7 +342,25 @@ const sendStatusEmail = async (order, status) => {
                 ORDER #${shortOrderId}
             </h3>
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
-                If you have already paid, our team will contact you about your refund. If you did not request this cancellation or have any questions, please reply to this email or reach us on WhatsApp.<br><br>
+                ${order.refundStatus === 'Pending'
+                    ? `Your refund of <strong style="color: #fff;">₦${Number(order.total || 0).toLocaleString()}</strong> will be paid back to the card or account you paid with. ${REFUND_TIME_NOTE}`
+                    : 'If you have already paid, our team will contact you about your refund.'}
+                <br><br>
+                ${order.cancelledBy === 'customer'
+                    ? 'You cancelled this order from the Opevicky website. If you have any questions, please reply to this email or reach us on WhatsApp.'
+                    : 'If you did not request this cancellation or have any questions, please reply to this email or reach us on WhatsApp.'}<br><br>
+                Thank you for choosing Opevicky Scents.
+            </p>
+        `;
+    } else if (status === 'Refunded') {
+        subject = 'Your Opevicky Refund Has Been Sent';
+        bodyContent = `
+            <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 25px;">
+                Hi ${escapeHtml(order.customer.name)},<br><br>
+                We have sent your refund of <strong style="color: #fff;">₦${Number(order.total || 0).toLocaleString()}</strong> for cancelled order <strong style="color: #D4AF37;">#${shortOrderId}</strong>.
+            </p>
+            <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
+                Depending on your bank, it can take a few business days to appear in your account. If you have any questions, please reply to this email or reach us on WhatsApp.<br><br>
                 Thank you for choosing Opevicky Scents.
             </p>
         `;
@@ -381,6 +409,10 @@ const verifyAdmin = (req, res, next) => {
     const token = authHeader.split(' ')[1];
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        // Customer logins use the same secret but carry no role: they must never pass as an admin
+        if (!decoded || !decoded.role) {
+            return res.status(403).json({ message: "Admins only." });
+        }
         req.admin = decoded; 
         next(); 
     } catch (error) {
@@ -559,7 +591,22 @@ app.get('/api/analytics', verifyAdmin, authorizeRoles('superadmin', 'manager'), 
             .map(([category, revenue]) => ({ category, revenue }))
             .sort((a, b) => b.revenue - a.revenue);
 
+        // Cancelled orders whose payment still has to be refunded on Paystack
+        const refundsDue = await Order.find({ status: 'Cancelled', refundStatus: 'Pending' })
+            .select('customer.name total cancelledBy cancelledAt date')
+            .sort({ cancelledAt: -1 })
+            .limit(50)
+            .lean();
+
         res.status(200).json({
+            refundsDue: refundsDue.map((o) => ({
+                id: o._id,
+                orderNumber: String(o._id).slice(-6).toUpperCase(),
+                customerName: o.customer?.name || '',
+                total: o.total || 0,
+                cancelledBy: o.cancelledBy || null,
+                cancelledAt: o.cancelledAt || o.date,
+            })),
             totalRevenue,
             totalOrders: orders.length,
             averageOrderValue: orders.length ? Math.round(totalRevenue / orders.length) : 0,
@@ -835,10 +882,14 @@ app.get('/api/orders/my-orders', verifyUser, async (req, res) => {
 
 app.get('/api/orders', verifyAdmin, async (req, res) => {
     try {
-        const orders = await Order.find({}).select('reference customer cart total status date').sort({ date: -1 }).lean();
+        const orders = await Order.find({})
+            .select('reference customer cart total status date cancelledBy cancelledAt cancelReason refundStatus refundedAt')
+            .sort({ date: -1 }).lean();
         const formattedOrders = orders.map(o => ({
             id: o._id, reference: o.reference, customer: o.customer, cart: o.cart,
-            total: o.total, status: o.status, date: o.date
+            total: o.total, status: o.status, date: o.date,
+            cancelledBy: o.cancelledBy || null, cancelledAt: o.cancelledAt, cancelReason: o.cancelReason || '',
+            refundStatus: o.refundStatus || null, refundedAt: o.refundedAt,
         }));
         res.status(200).json({ data: { orders: formattedOrders } });
     } catch (error) { 
@@ -876,6 +927,17 @@ app.patch('/api/orders/:id/status', verifyAdmin, authorizeRoles('superadmin', 'm
         }
 
         order.status = status;
+        if (status === 'Cancelled') {
+            order.cancelledBy = 'admin';
+            order.cancelledAt = new Date();
+            if (!order.refundStatus) order.refundStatus = 'Pending'; // every order is paid in full up front
+        } else if (previousStatus === 'Cancelled') {
+            // Un-cancelled: nothing to refund any more (unless it was already refunded)
+            if (order.refundStatus === 'Pending') order.refundStatus = null;
+            order.cancelledBy = null;
+            order.cancelledAt = undefined;
+            order.cancelReason = undefined;
+        }
         const updatedOrder = await order.save();
 
         await sendStatusEmail(updatedOrder, status);
@@ -897,41 +959,151 @@ app.post('/api/orders/track', limits.trackOrder, async (req, res) => {
             return res.status(400).json({ message: 'Enter your email and the 6-character order number from your receipt.' });
         }
 
-        const orders = await Order.find({ 'customer.email': new RegExp('^' + escapeRegex(email) + '$', 'i') })
-            .select('reference customer.city customer.state cart total status date')
-            .sort({ date: -1 })
-            .limit(200)
-            .lean();
-        const wanted = orderNumber.toLowerCase();
-        const order = orders.find((o) =>
-            String(o.reference).toLowerCase() === wanted || String(o._id).toLowerCase().endsWith(wanted)
-        );
-
+        const order = await findTrackedOrder(email, orderNumber);
         if (!order) {
             return res.status(404).json({ message: 'We could not find an order with those details. Please check and try again.' });
         }
 
-        res.status(200).json({
-            order: {
-                orderNumber: String(order._id).slice(-6).toUpperCase(),
-                status: order.status,
-                date: order.date,
-                total: order.total,
-                city: order.customer?.city || '',
-                state: order.customer?.state || '',
-                items: (order.cart || []).map((item) => ({
-                    name: item.name,
-                    quantity: item.quantity,
-                    price: item.price,
-                    bottleSize: item.bottleSize || '',
-                    image: item.image || (item.images && item.images[0]) || '',
-                })),
-            },
-        });
+        res.status(200).json({ order: trackedOrderView(order) });
     } catch (error) {
         console.error('Order tracking failed:', error);
         res.status(500).json({ message: 'Could not look up your order right now. Please try again.' });
     }
+});
+
+// --- Customers cancelling their own orders ---
+// Allowed only while the order is still Processing (before dispatch). Stock goes back on
+// the shelf, a refund is marked as due, and the customer and admin are emailed.
+const cancelOrderForCustomer = async (orderId, reason) => {
+    const cleanReason = String(reason || '').trim().slice(0, 300);
+    const order = await Order.findOneAndUpdate(
+        { _id: orderId, status: 'Processing' }, // atomic: cannot race with the admin shipping it
+        { $set: { status: 'Cancelled', cancelledBy: 'customer', cancelledAt: new Date(), cancelReason: cleanReason, refundStatus: 'Pending' } },
+        { returnDocument: 'after' }
+    );
+    if (!order) {
+        const current = await Order.findById(orderId).select('status').lean();
+        if (!current) throw new OrderError('Order not found.', 404);
+        if (current.status === 'Cancelled') throw new OrderError('This order has already been cancelled.', 409);
+        throw new OrderError(`This order has already been ${String(current.status).toLowerCase()}, so it can no longer be cancelled online. Please contact us on WhatsApp for help.`, 409);
+    }
+
+    if (order.stockDeducted && !order.stockRestored) {
+        try {
+            await restoreStock(Product, order.cart || []);
+            order.stockRestored = true;
+            await order.save();
+        } catch (stockError) {
+            console.error(`Stock restore failed for cancelled order ${order._id}:`, stockError);
+        }
+    }
+
+    await sendStatusEmail(order, 'Cancelled');
+    if (process.env.ADMIN_EMAIL) {
+        const shortId = String(order._id).slice(-6).toUpperCase();
+        const html = `
+            <div style="font-family: sans-serif; color: #191970;">
+                <h2 style="color: #b91c1c;">Order #${shortId} was cancelled by the customer</h2>
+                <p><strong>Refund due:</strong> ₦${Number(order.total || 0).toLocaleString()}</p>
+                <p><strong>Customer:</strong> ${escapeHtml(order.customer.name)} (${escapeHtml(order.customer.email)}, ${escapeHtml(order.customer.phone)})</p>
+                <p><strong>Items:</strong> ${(order.cart || []).map((i) => `${i.quantity}x ${escapeHtml(i.name)}`).join(', ')}</p>
+                ${cleanReason ? `<p><strong>Reason given:</strong> ${escapeHtml(cleanReason)}</p>` : ''}
+                <p><strong>Paystack reference:</strong> ${escapeHtml(order.reference)}</p>
+                <p>The items have been put back in stock. Refund the payment in the Paystack dashboard (Transactions → this reference → Refund), then mark the order as refunded in the admin panel. The customer was told refunds take 1 to 2 weeks.</p>
+            </div>
+        `;
+        await sendEmailJS({ to_email: process.env.ADMIN_EMAIL, subject: `↩️ Order #${shortId} cancelled by ${order.customer.name}: refund ₦${Number(order.total || 0).toLocaleString()}`, html_message: html });
+    }
+    console.log(`Order ${order._id} cancelled by customer`);
+    return order;
+};
+
+const sendCancelError = (res, error) => {
+    if (error instanceof OrderError) return res.status(error.status).json({ message: error.message });
+    console.error('Customer cancellation failed:', error);
+    return res.status(500).json({ message: 'Could not cancel your order right now. Please try again or contact us on WhatsApp.' });
+};
+
+// Registered before /api/orders/:id/cancel, which would otherwise treat "track" as an order id
+// Guests (Track Your Order): proven by the checkout email plus the order number
+app.post('/api/orders/track/cancel', limits.trackOrder, async (req, res) => {
+    try {
+        const email = String((req.body || {}).email || '').trim();
+        const orderNumber = String((req.body || {}).orderNumber || '').trim().replace(/^#/, '');
+        if (!email || orderNumber.length < 6) throw new OrderError('Enter your email and the 6-character order number from your receipt.');
+        const found = await findTrackedOrder(email, orderNumber);
+        if (!found) throw new OrderError('We could not find an order with those details. Please check and try again.', 404);
+        const order = await cancelOrderForCustomer(found._id, (req.body || {}).reason);
+        res.status(200).json({ message: 'Your order has been cancelled.', order: trackedOrderView(order.toObject()) });
+    } catch (error) {
+        sendCancelError(res, error);
+    }
+});
+
+// Signed-in customers (Order History)
+app.post('/api/orders/:id/cancel', verifyUser, limits.trackOrder, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) throw new OrderError('Order not found.', 404);
+        const owned = await Order.exists({
+            _id: req.params.id,
+            'customer.email': new RegExp('^' + escapeRegex(String(req.user.email || '')) + '$', 'i'),
+        });
+        if (!owned) throw new OrderError('Order not found.', 404);
+        const order = await cancelOrderForCustomer(req.params.id, (req.body || {}).reason);
+        res.status(200).json({ message: 'Your order has been cancelled.', order: order.toObject() });
+    } catch (error) {
+        sendCancelError(res, error);
+    }
+});
+
+// Admin marks a cancelled order's refund as paid (after refunding it on Paystack)
+app.patch('/api/orders/:id/refund', verifyAdmin, authorizeRoles('superadmin', 'manager'), async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Order not found.' });
+        const order = await Order.findOneAndUpdate(
+            { _id: req.params.id, status: 'Cancelled', refundStatus: 'Pending' },
+            { $set: { refundStatus: 'Refunded', refundedAt: new Date() } },
+            { returnDocument: 'after' }
+        );
+        if (!order) return res.status(409).json({ message: 'Only cancelled orders with a refund due can be marked as refunded.' });
+        await sendStatusEmail(order, 'Refunded');
+        res.status(200).json({ order: { ...order.toObject(), id: order._id } });
+    } catch (error) {
+        console.error('Marking refund failed:', error);
+        res.status(500).json({ message: 'Could not update the refund.' });
+    }
+});
+
+/** Finds a customer's order by checkout email plus order number (or Paystack reference). */
+const findTrackedOrder = async (email, orderNumber) => {
+    const orders = await Order.find({ 'customer.email': new RegExp('^' + escapeRegex(email) + '$', 'i') })
+        .select('reference customer.city customer.state cart total status date cancelledBy cancelledAt refundStatus refundedAt')
+        .sort({ date: -1 })
+        .limit(200)
+        .lean();
+    const wanted = String(orderNumber).toLowerCase();
+    return orders.find((o) => String(o.reference).toLowerCase() === wanted || String(o._id).toLowerCase().endsWith(wanted)) || null;
+};
+
+/** What guest tracking shows: no name, email, phone or street address. */
+const trackedOrderView = (order) => ({
+    orderNumber: String(order._id).slice(-6).toUpperCase(),
+    status: order.status,
+    date: order.date,
+    total: order.total,
+    city: order.customer?.city || '',
+    state: order.customer?.state || '',
+    cancelledBy: order.cancelledBy || null,
+    cancelledAt: order.cancelledAt || null,
+    refundStatus: order.refundStatus || null,
+    refundedAt: order.refundedAt || null,
+    items: (order.cart || []).map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+        bottleSize: item.bottleSize || '',
+        image: item.image || (item.images && item.images[0]) || '',
+    })),
 });
 
 // --- Contact form ---

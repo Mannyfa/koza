@@ -160,3 +160,42 @@ test('orders list and order details show when the order was placed', async () =>
     expect(screen.getByText('Order Placed')).toBeInTheDocument();
     expect(screen.getAllByText(/Tue, 8 Dec 2026, 11:37\s?am/i)).toHaveLength(2);
 });
+
+test('customer cancellations show on Orders, and a refund can be marked as sent', async () => {
+    const orders = [
+        { id: 'dddddddddddd444444', reference: 'R4', status: 'Cancelled', total: 6000, date: '2026-12-08T10:37:00Z', cancelledBy: 'customer', cancelledAt: '2026-12-09T08:00:00Z', cancelReason: 'Ordered by mistake', refundStatus: 'Pending', customer: { name: 'Ada', email: 'a@x.com', phone: '0803', address: 'x', city: 'Lagos', state: 'Lagos' }, cart: [] },
+        { id: 'eeeeeeeeeeee555555', reference: 'R5', status: 'Processing', total: 9000, date: '2026-12-08T11:00:00Z', customer: { name: 'Bayo', email: 'b@x.com', phone: '0805', address: 'y', city: 'Lagos', state: 'Lagos' }, cart: [] },
+    ];
+    mockServer({
+        'GET /orders': () => json(200, { data: { orders } }),
+        'PATCH /orders/dddddddddddd444444/refund': () => json(200, { order: { refundStatus: 'Refunded', refundedAt: '2026-12-10T09:00:00Z' } }),
+    });
+    renderWithFeedback(<OrdersPage adminRole="manager" />);
+
+    const row = (await screen.findByText('#444444')).closest('tr');
+    expect(within(row).getByText('By customer')).toBeInTheDocument();
+    expect(within(row).getByText('↩ Refund due')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Refund due/ }));
+    expect(screen.queryByText('#555555')).not.toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole('button', { name: /View/ }));
+    expect(screen.getByText('The customer (from the website)')).toBeInTheDocument();
+    expect(screen.getByText('Ordered by mistake')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as refunded' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Mark as refunded' }));
+    await waitFor(() => expect(callsTo('PATCH /orders/dddddddddddd444444/refund')).toHaveLength(1));
+    expect(await screen.findByText(/^Refunded on/)).toBeInTheDocument();
+});
+
+test('dashboard lists refunds still to make', async () => {
+    mockServer({ 'GET /analytics': () => json(200, { refundsDue: [{ id: 'd4', orderNumber: '444444', customerName: 'Ada', total: 6000, cancelledBy: 'customer', cancelledAt: '2026-12-09T08:00:00Z' }] }) });
+    const setPage = jest.fn();
+    const AnalyticsPage = require('./pages/AnalyticsPage').default;
+    renderWithFeedback(<AnalyticsPage setPage={setPage} />);
+    const card = await screen.findByRole('region', { name: 'Refunds to make' });
+    expect(within(card).getByText('Refunds to make: 1 · ₦6,000')).toBeInTheDocument();
+    expect(within(card).getByText('#444444 · Ada')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: 'Open in Orders →' }));
+    expect(setPage).toHaveBeenCalledWith('orders');
+});

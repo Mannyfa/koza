@@ -131,7 +131,9 @@ const ShopFilters = ({ filters, onChange, categories, totalCount, resultCount })
 
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <div className="flex flex-wrap items-center gap-6">
-                    <Toggle checked={filters.inStockOnly} onChange={(v) => set({ inStockOnly: v })} label="In stock only" />
+                    {/* In stock and out of stock can't both be on: ticking one unticks the other */}
+                    <Toggle checked={filters.inStockOnly} onChange={(v) => set({ inStockOnly: v, ...(v && { outOfStockOnly: false }) })} label="In stock only" />
+                    <Toggle checked={filters.outOfStockOnly} onChange={(v) => set({ outOfStockOnly: v, ...(v && { inStockOnly: false }) })} label="Out of stock" />
                     <Toggle checked={filters.onSaleOnly} onChange={(v) => set({ onSaleOnly: v })} label="On sale" />
                 </div>
                 <div className="flex items-center gap-6">

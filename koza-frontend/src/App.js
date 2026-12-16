@@ -114,6 +114,13 @@ export default function App() {
 
     const handleProductClick = (product) => navigate('product', product);
 
+    // Order History: cancel before dispatch; the server returns the updated order
+    const handleCancelOrder = async (order, reason) => {
+        const data = await api.cancelMyOrder(order._id || order.id, reason);
+        if (data.order) setOrders((prev) => prev.map((o) => ((o._id || o.id) === (data.order._id || data.order.id) ? { ...o, ...data.order } : o)));
+        showNotification('Order cancelled. Your refund is on its way.');
+    };
+
     const handleAddToCart = (product, quantity) => {
         addToCart(product, quantity);
         showNotification('Item Reserved');
@@ -220,7 +227,7 @@ export default function App() {
             case 'contact': return <ContactPage onNavigate={navigate} />;
             case 'track':
                 return <TrackOrderPage onNavigate={navigate} initialEmail={lastOrder?.customer?.email || currentUser?.email || ''} initialOrderNumber={lastOrder ? String(lastOrder._id || '').slice(-6).toUpperCase() : ''} />;
-            case 'orders': return <OrdersPage orders={orders} onNavigate={navigate} />;
+            case 'orders': return <OrdersPage orders={orders} onNavigate={navigate} onCancelOrder={handleCancelOrder} />;
             case 'wishlist':
                 return <WishlistPage allProducts={allProducts} currentUser={currentUser} onNavigate={navigate} onProductClick={handleProductClick} onToggleWishlist={handleToggleWishlist} />;
             case 'auth': return <AuthPage onLogin={login} onNavigate={navigate} />;
