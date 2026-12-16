@@ -1086,7 +1086,6 @@ const createPaidOrder = async ({ reference, payment, customer, clientCart, sourc
                 </ul>
                 <p><strong>Total:</strong> ₦${savedOrder.total.toLocaleString()}</p>
                 <p><strong>Paystack reference:</strong> ${escapeHtml(reference)}</p>
-                ${source === 'webhook' ? '<p style="color:#b45309;"><em>Created from Paystack\'s webhook because the website could not confirm this payment itself.</em></p>' : ''}
                 ${lowStock.length ? `
                 <h3 style="color: #b91c1c;">Low stock (${LOW_STOCK_THRESHOLD} or fewer left):</h3>
                 <ul>${lowStock.map(p => `<li>${escapeHtml(p.name)}: <strong>${p.stockAmount}</strong> left</li>`).join('')}</ul>` : ''}
@@ -1267,7 +1266,6 @@ const createPaidEnrollment = async ({ reference, payment, courseId, format, stud
                 <p><strong>Email:</strong> ${escapeHtml(student.email)}</p>
                 <p><strong>Phone:</strong> ${escapeHtml(student.phone)}</p>
                 <p><strong>Paystack reference:</strong> ${escapeHtml(reference)}</p>
-                ${source === 'webhook' ? '<p style="color:#b45309;"><em>Created from Paystack\'s webhook because the website could not confirm this payment itself.</em></p>' : ''}
                 <p>Contact the student with their class schedule, then mark them as Contacted in the admin panel.</p>
             </div>
         `;
