@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import App from './App';
 import { FeedbackProvider } from './components/Feedback';
 import { clearResourceCache } from './hooks/useCachedResource';
+import EnrollmentsPage from './pages/EnrollmentsPage';
 import OrdersPage from './pages/OrdersPage';
 import ProductsPage from './pages/ProductsPage';
 
@@ -115,6 +116,20 @@ test('order status changes instantly and rolls back if the server refuses', asyn
     expect(await screen.findByRole('alert')).toHaveTextContent('Email service down');
     await waitFor(() => expect(select).toHaveValue('Shipped'));
     expect(callsTo('GET /orders')).toHaveLength(1);
+});
+
+test('changing an enrollment status tells the admin the student was emailed', async () => {
+    const enrollment = { _id: 'e1', reference: 'ENR1', status: 'Paid', amount: 70000, courseTitle: 'Gypsum Craft', format: 'physical', date: '2026-11-01', student: { name: 'Ada Obi', email: 'ada@x.com', phone: '0803' } };
+    mockServer({
+        'GET /admin/enrollments': () => json(200, { enrollments: [enrollment] }),
+        'PATCH /admin/enrollments/e1/status': () => json(200, { enrollment: { ...enrollment, status: 'Contacted' }, emailSent: true }),
+    });
+    renderWithFeedback(<EnrollmentsPage adminRole="manager" />);
+
+    const select = await screen.findByLabelText('Status for Ada Obi');
+    fireEvent.change(select, { target: { value: 'Contacted' } });
+    expect(await screen.findByRole('status')).toHaveTextContent('Email sent to the student');
+    expect(select).toHaveValue('Contacted');
 });
 
 test('cancelling an order needs confirmation in the app', async () => {

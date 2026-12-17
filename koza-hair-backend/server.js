@@ -1615,6 +1615,86 @@ app.post('/api/payments/webhook', async (req, res) => {
 const naira = (amount) => `₦${Number(amount || 0).toLocaleString()}`;
 
 /**
+ * Emails the student the message that matches their enrollment status
+ * (Paid, Contacted, Completed or Refunded). Returns true when an email was handed to the mailer.
+ */
+const sendEnrollmentStatusEmail = async (enrollment, status) => {
+    const student = (enrollment && enrollment.student) || {};
+    if (!student.email) {
+        console.log(`⚠️ No student email on enrollment ${enrollment && enrollment._id}; skipping "${status}" email.`);
+        return false;
+    }
+
+    let formatLabel = enrollment.format === 'physical' ? 'Physical class' : 'Online class';
+    try {
+        formatLabel = priceCourse(enrollment.courseId, enrollment.format).formatLabel || formatLabel;
+    } catch { /* course no longer exists: keep the derived label */ }
+
+    const title = enrollment.courseTitle || 'your course';
+    const details = `
+        <p><strong>Course:</strong> ${escapeHtml(title)}</p>
+        <p><strong>Class:</strong> ${escapeHtml(formatLabel)}</p>
+        <p><strong>Amount:</strong> ${naira(enrollment.amount)}</p>
+        <p><strong>Payment reference:</strong> ${escapeHtml(enrollment.reference)}</p>
+    `;
+    const greeting = `<p>Hi ${escapeHtml(student.name)},</p>`;
+
+    let subject = '';
+    let heading = '';
+    let body = '';
+
+    if (status === 'Paid') {
+        subject = `Payment confirmed: ${title}`;
+        heading = 'Welcome to Learn with Opevicky!';
+        body = `
+            ${greeting}
+            <p>Thank you for enrolling. Your payment has been received and your place is reserved.</p>
+            ${details}
+            <p>Our team will contact you${student.phone ? ` on ${escapeHtml(student.phone)}` : ''} or by email with your class schedule and next steps.</p>
+        `;
+    } else if (status === 'Contacted') {
+        subject = `We've been in touch: ${title}`;
+        heading = "We've been in touch";
+        body = `
+            ${greeting}
+            <p>Our team has reached out to you about <strong>${escapeHtml(title)}</strong> with your class schedule and next steps.</p>
+            <p>Please check your WhatsApp, phone and email. If you have not heard from us, or need to change anything, just reply to this email or contact us and we will sort it out.</p>
+            ${details}
+        `;
+    } else if (status === 'Completed') {
+        subject = `Congratulations on completing ${title}!`;
+        heading = 'Congratulations!';
+        body = `
+            ${greeting}
+            <p>Congratulations on completing <strong>${escapeHtml(title)}</strong>! Thank you for learning with Opevicky.</p>
+            <p>We would love to hear your feedback, so please reply to this email and tell us about your experience. And when you are ready, come and shop our fragrances.</p>
+            ${details}
+        `;
+    } else if (status === 'Refunded') {
+        subject = `Your refund for ${title}`;
+        heading = 'Your refund';
+        body = `
+            ${greeting}
+            <p>Your course fee of ${naira(enrollment.amount)} for <strong>${escapeHtml(title)}</strong> has been refunded to your original payment method.</p>
+            <p>Refunds can take 1 to 2 weeks to show in your account, depending on your bank.</p>
+            ${details}
+            <p>If you have any questions, please contact us and quote the payment reference above.</p>
+        `;
+    } else {
+        return false;
+    }
+
+    const html = `
+        <div style="font-family: sans-serif; color: #191970;">
+            <h2 style="color: #D4AF37;">${escapeHtml(heading)}</h2>
+            ${body}
+        </div>
+    `;
+    await sendEmailJS({ to_email: student.email, subject, html_message: html });
+    return true;
+};
+
+/**
  * Turns a payment Paystack has confirmed into a course enrollment: checks the amount
  * against the server's price, saves it and emails the student and the admin.
  * A duplicate reference throws code 11000.
@@ -1641,19 +1721,7 @@ const createPaidEnrollment = async ({ reference, payment, courseId, format, stud
     }).save();
     console.log(`✅ Enrollment ${enrollment._id} created for ${reference} (via ${source})`);
 
-    const studentHtml = `
-        <div style="font-family: sans-serif; color: #191970;">
-            <h2 style="color: #D4AF37;">Welcome to Learn with Opevicky!</h2>
-            <p>Hi ${escapeHtml(student.name)},</p>
-            <p>Thank you for enrolling. Your payment has been received and your place is reserved.</p>
-            <p><strong>Course:</strong> ${escapeHtml(course.title)}</p>
-            <p><strong>Class:</strong> ${escapeHtml(formatLabel)}</p>
-            <p><strong>Amount paid:</strong> ${naira(enrollment.amount)}</p>
-            <p><strong>Payment reference:</strong> ${escapeHtml(reference)}</p>
-            <p>Our team will contact you on ${escapeHtml(student.phone)} or by email with your class schedule and next steps.</p>
-        </div>
-    `;
-    await sendEmailJS({ to_email: student.email, subject: `You're enrolled: ${course.title}`, html_message: studentHtml });
+    await sendEnrollmentStatusEmail(enrollment, 'Paid');
 
     if (process.env.ADMIN_EMAIL) {
         const adminHtml = `
@@ -1778,9 +1846,26 @@ app.patch('/api/admin/enrollments/:id/status', verifyAdmin, authorizeRoles('supe
     if (!ENROLLMENT_STATUSES.includes(status)) return res.status(400).json({ message: 'Invalid status.' });
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Enrollment not found.' });
     try {
-        const enrollment = await Enrollment.findByIdAndUpdate(req.params.id, { status }, { returnDocument: 'after' }).lean();
-        if (!enrollment) return res.status(404).json({ message: 'Enrollment not found.' });
-        res.status(200).json({ enrollment });
+        // Only a real change updates (and emails), in one step, so a double click can't send twice
+        const enrollment = await Enrollment.findOneAndUpdate(
+            { _id: req.params.id, status: { $ne: status } },
+            { $set: { status } },
+            { returnDocument: 'after' },
+        ).lean();
+        if (!enrollment) {
+            const existing = await Enrollment.findById(req.params.id).lean();
+            if (!existing) return res.status(404).json({ message: 'Enrollment not found.' });
+            // Already at this status, so there is nothing new to tell the student
+            return res.status(200).json({ enrollment: existing, emailSent: false });
+        }
+
+        let emailSent = false;
+        try {
+            emailSent = await sendEnrollmentStatusEmail(enrollment, status);
+        } catch (emailError) {
+            console.error(`Could not email student about enrollment ${enrollment._id}:`, emailError);
+        }
+        res.status(200).json({ enrollment, emailSent });
     } catch (error) {
         console.error('Could not update enrollment:', error);
         res.status(500).json({ message: 'Could not update enrollment.' });

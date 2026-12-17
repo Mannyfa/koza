@@ -44,8 +44,8 @@ const EnrollmentsPage = ({ adminRole }) => {
         swap(status);
         setUpdatingId(enrollment._id);
         try {
-            await api(`/admin/enrollments/${enrollment._id}/status`, { method: 'PATCH', body: { status } });
-            notify(`${enrollment.student?.name || 'Student'} marked ${status}.`);
+            const result = await api(`/admin/enrollments/${enrollment._id}/status`, { method: 'PATCH', body: { status } });
+            notify(`${enrollment.student?.name || 'Student'} marked ${status}.${result?.emailSent ? ' Email sent to the student.' : ''}`);
         } catch (err) {
             swap(previous);
             notify(err.message, 'error');
@@ -100,6 +100,8 @@ const EnrollmentsPage = ({ adminRole }) => {
                         className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md bg-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm" />
                 </div>
             </div>
+
+            <p className="text-xs text-slate-400 mb-2">Changing a status emails the student.</p>
 
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
                 <div className="overflow-x-auto">
