@@ -180,6 +180,7 @@ const OrdersPage = ({ adminRole }) => {
                                         {order.status === 'Cancelled' && (
                                             <div className="mt-1.5 space-y-1">
                                                 {order.cancelledBy === 'customer' && <p className="text-[11px] font-semibold text-red-700 whitespace-nowrap">By customer</p>}
+                                                {order.cancelledBy === 'system' && <p className="text-[11px] font-semibold text-red-700 whitespace-nowrap">Item already sold</p>}
                                                 {order.refundStatus && (
                                                     <p className={`text-[11px] font-bold whitespace-nowrap ${order.refundStatus === 'Pending' ? 'text-amber-700' : 'text-green-700'}`}>
                                                         {order.refundStatus === 'Pending' ? '↩ Refund due' : '✓ Refunded'}
@@ -234,7 +235,7 @@ const OrdersPage = ({ adminRole }) => {
                                 <div className={`p-3 rounded-lg border ${needsRefund(selectedOrder) ? 'bg-amber-50 border-amber-200' : 'bg-slate-50'}`}>
                                     <h3 className="font-semibold text-sm text-slate-800 mb-2 uppercase tracking-wide">Cancellation</h3>
                                     <div className="text-sm space-y-1 text-slate-600">
-                                        <p><strong className="text-slate-800">Cancelled by:</strong> {selectedOrder.cancelledBy === 'customer' ? 'The customer (from the website)' : selectedOrder.cancelledBy === 'admin' ? 'Admin' : 'Not recorded'}</p>
+                                        <p><strong className="text-slate-800">Cancelled by:</strong> {selectedOrder.cancelledBy === 'customer' ? 'The customer (from the website)' : selectedOrder.cancelledBy === 'admin' ? 'Admin' : selectedOrder.cancelledBy === 'system' ? 'Automatically: a one-of-a-kind item was paid for by another customer first' : 'Not recorded'}</p>
                                         {selectedOrder.cancelledAt && <p><strong className="text-slate-800">When:</strong> {formatOrderDate(selectedOrder.cancelledAt)}</p>}
                                         {selectedOrder.cancelReason && <p><strong className="text-slate-800">Reason:</strong> {selectedOrder.cancelReason}</p>}
                                         <p>
@@ -290,6 +291,7 @@ const OrdersPage = ({ adminRole }) => {
                                                         />
                                                         <span className="font-medium text-slate-700">
                                                             {item.name} {item.bottleSize ? <span className="text-slate-400 font-normal">({item.bottleSize})</span> : ''}
+                                                            {item.store === 'fashion' && <span className="ml-1 align-middle text-[10px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">Fashion</span>}
                                                         </span>
                                                     </div>
                                                     <span className="font-semibold text-slate-800 shrink-0 ml-2">

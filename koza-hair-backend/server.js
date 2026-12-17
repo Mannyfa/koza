@@ -16,6 +16,9 @@ const { limits } = require('./utils/rateLimit');
 const { LOW_STOCK_THRESHOLD, deductStock, restoreStock } = require('./utils/stock');
 const { PRODUCT_CATEGORIES, cleanCategory } = require('./utils/categories');
 const { scheduleStorefrontRebuild } = require('./utils/deployHook');
+const {
+    FASHION_STORE, SECTION_NAME, FASHION_DEPARTMENTS, FASHION_CONDITIONS, HOLD_MINUTES, isFashion, cleanFashionFields,
+} = require('./utils/fashion');
 const { COURSES, priceCourse, cleanStudent, ENROLLMENT_STATUSES } = require('./utils/courses');
 
 // Cloudinary Imports
@@ -93,9 +96,25 @@ const productSchema = new mongoose.Schema({
     isOutOfStock: { type: Boolean, default: false }, // Manual "Out of Stock" switch from the admin panel
     category: { type: String, default: '' },
     reviews: { type: Array, default: [] },
-    discountPercentage: { type: Number, default: 0 } 
+    discountPercentage: { type: Number, default: 0 },
+    // Which shop the item belongs to: perfumes ('scents') or Opevicky Fashion & Accessories ('fashion')
+    store: { type: String, enum: ['scents', FASHION_STORE], default: 'scents' },
+    // Fashion only: one-of-a-kind thrifted clothing and jewellery
+    department: { type: String, default: '' }, // Women | Men | Jewellery
+    size: { type: String, default: '' },
+    condition: { type: String, default: '' },
+    brand: { type: String, default: '' },
+    colour: { type: String, default: '' },
+    material: { type: String, default: '' },
+    flaws: { type: String, default: '' },
+    measurements: { type: [{ _id: false, label: String, value: String }], default: [] },
+    // Kept for a shopper while their payment window is open (fashion only)
+    heldUntil: { type: Date, default: null },
+    holdToken: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now },
 });
 productSchema.index({ isActive: 1 });
+productSchema.index({ store: 1 });
 const Product = mongoose.model('Product', productSchema);
 
 const orderSchema = new mongoose.Schema({
@@ -110,7 +129,7 @@ const orderSchema = new mongoose.Schema({
     stockDeducted: { type: Boolean, default: false }, // stock was taken off when the order was paid
     stockRestored: { type: Boolean, default: false }, // stock was put back because the order was cancelled
     // Cancellation and refund (paid orders that are cancelled must be refunded on Paystack)
-    cancelledBy: { type: String, enum: ['customer', 'admin', null], default: null },
+    cancelledBy: { type: String, enum: ['customer', 'admin', 'system', null], default: null }, // system: item sold to someone else first
     cancelledAt: Date,
     cancelReason: String,
     refundStatus: { type: String, enum: ['Pending', 'Refunded', null], default: null },
@@ -120,6 +139,27 @@ orderSchema.index({ refundStatus: 1 }); // dashboard: refunds still to make
 orderSchema.index({ 'customer.email': 1, date: -1 }); // my-orders and guest tracking
 orderSchema.index({ date: -1 });                       // admin order list and analytics
 const Order = mongoose.model('Order', orderSchema);
+
+// Site-wide switches the admin can change without a redeploy
+const settingSchema = new mongoose.Schema({
+    key: { type: String, required: true, unique: true },
+    value: mongoose.Schema.Types.Mixed,
+    updatedAt: { type: Date, default: Date.now },
+});
+const Setting = mongoose.model('Setting', settingSchema);
+
+const SITE_SETTING_DEFAULTS = { fashionLaunched: false };
+let siteSettingsCache = null; // { value, at }
+
+/** { fashionLaunched } — cached for a minute; changing a setting refreshes the cache. */
+const getSiteSettings = async () => {
+    if (siteSettingsCache && Date.now() - siteSettingsCache.at < 60 * 1000) return siteSettingsCache.value;
+    const rows = await Setting.find({ key: { $in: Object.keys(SITE_SETTING_DEFAULTS) } }).lean();
+    const value = { ...SITE_SETTING_DEFAULTS };
+    for (const row of rows) value[row.key] = row.value;
+    siteSettingsCache = { value, at: Date.now() };
+    return value;
+};
 
 // Paid places on the "Learn with Opevicky" training courses
 const enrollmentSchema = new mongoose.Schema({
@@ -346,7 +386,9 @@ const sendStatusEmail = async (order, status) => {
                     ? `Your refund of <strong style="color: #fff;">₦${Number(order.total || 0).toLocaleString()}</strong> will be paid back to the card or account you paid with. ${REFUND_TIME_NOTE}`
                     : 'If you have already paid, our team will contact you about your refund.'}
                 <br><br>
-                ${order.cancelledBy === 'customer'
+                ${order.cancelledBy === 'system'
+                    ? 'We are very sorry: a one-of-a-kind item in your order was bought by another customer moments before your payment went through, so we could not complete your order. If you have any questions, please reply to this email or reach us on WhatsApp.'
+                    : order.cancelledBy === 'customer'
                     ? 'You cancelled this order from the Opevicky website. If you have any questions, please reply to this email or reach us on WhatsApp.'
                     : 'If you did not request this cancellation or have any questions, please reply to this email or reach us on WhatsApp.'}<br><br>
                 Thank you for choosing Opevicky Scents.
@@ -519,7 +561,7 @@ app.delete('/api/admin/users/:id', verifyAdmin, authorizeRoles('superadmin'), as
 app.get('/api/analytics', verifyAdmin, authorizeRoles('superadmin', 'manager'), async (req, res) => {
     try {
         const allOrders = await Order.find({})
-            .select('date status total cart.product cart.id cart._id cart.name cart.price cart.quantity')
+            .select('date status total cart.product cart.id cart._id cart.name cart.price cart.quantity cart.store')
             .sort({ date: 1 })
             .lean();
         const orders = allOrders.filter((order) => order.status !== 'Cancelled');
@@ -567,9 +609,10 @@ app.get('/api/analytics', verifyAdmin, authorizeRoles('superadmin', 'manager'), 
             .slice(0, 10);
 
         // Products running low or switched to out of stock (active products only)
-        const products = await Product.find({ isActive: { $ne: false } }).select('name stockAmount isOutOfStock category image images').lean();
+        const products = await Product.find({ isActive: { $ne: false } }).select('name stockAmount isOutOfStock category image images store heldUntil').lean();
+        // Fashion pieces are one of a kind (always 1 or 0), so they are counted separately below
         const lowStock = products
-            .filter((p) => p.isOutOfStock || (p.stockAmount || 0) <= LOW_STOCK_THRESHOLD)
+            .filter((p) => !isFashion(p) && (p.isOutOfStock || (p.stockAmount || 0) <= LOW_STOCK_THRESHOLD))
             .map((p) => ({
                 id: p._id,
                 name: p.name,
@@ -598,7 +641,29 @@ app.get('/api/analytics', verifyAdmin, authorizeRoles('superadmin', 'manager'), 
             .limit(50)
             .lean();
 
+        // Opevicky Fashion & Accessories at a glance
+        const fashionItems = products.filter(isFashion);
+        const now = new Date();
+        let fashionRevenue = 0;
+        let fashionSold = 0;
+        for (const order of orders) {
+            for (const item of order.cart || []) {
+                if (item.store !== FASHION_STORE) continue;
+                fashionRevenue += (Number(item.price) || 0) * (Number(item.quantity) || 0);
+                fashionSold += Number(item.quantity) || 0;
+            }
+        }
+        const { fashionLaunched } = await getSiteSettings();
+
         res.status(200).json({
+            fashion: {
+                launched: fashionLaunched,
+                available: fashionItems.filter((p) => (p.stockAmount || 0) > 0).length,
+                onHold: fashionItems.filter((p) => (p.stockAmount || 0) > 0 && p.heldUntil && new Date(p.heldUntil) > now).length,
+                soldOut: fashionItems.filter((p) => !(p.stockAmount > 0)).length,
+                soldThroughOrders: fashionSold,
+                revenue: fashionRevenue,
+            },
             refundsDue: refundsDue.map((o) => ({
                 id: o._id,
                 orderNumber: String(o._id).slice(-6).toUpperCase(),
@@ -764,37 +829,91 @@ app.put('/api/users/wishlist', verifyUser, async (req, res) => {
 
 // --- Product Routes ---
 app.get('/api/products/categories', (req, res) => {
-    res.status(200).json({ categories: PRODUCT_CATEGORIES });
+    res.status(200).json({
+        categories: PRODUCT_CATEGORIES,
+        fashion: { departments: FASHION_DEPARTMENTS, conditions: FASHION_CONDITIONS },
+    });
 });
 
+// Fashion items stay out of the public list while the section is "coming soon", so they never
+// reach the shop, search, the build-time snapshot or Google. ?preview=1 (the admin's preview
+// link and the admin panel) includes them; checkout still refuses them until launch.
 app.get('/api/products', async (req, res) => { 
     try {
-        const products = await Product.find({}).select('-__v').lean();
+        const { fashionLaunched } = await getSiteSettings();
+        const includeFashion = fashionLaunched || req.query.preview === '1';
+        const filter = includeFashion ? {} : { store: { $ne: FASHION_STORE } };
+        const now = new Date();
+        const products = (await Product.find(filter).select('-__v -holdToken').lean()).map(({ heldUntil, holdToken, ...p }) => (
+            isFashion(p) ? { ...p, isOnHold: Boolean(heldUntil) && new Date(heldUntil) > now } : p
+        ));
         res.set('Cache-Control', 'no-cache');
-        res.status(200).json({ status: 'success', data: { products } });
+        res.status(200).json({ status: 'success', fashionLaunched, data: { products } });
     } catch (error) { 
         res.status(500).json({ message: "Failed to fetch products" }); 
     }
 });
 
-// UPDATED: Now accepts an array of up to 5 images
-app.post('/api/products', verifyAdmin, authorizeRoles('superadmin', 'manager'), upload.array('images', 5), async (req, res) => {
+// --- Site settings (the Fashion & Accessories launch switch) ---
+app.get('/api/site-settings', async (req, res) => {
+    try {
+        res.set('Cache-Control', 'no-cache');
+        res.status(200).json(await getSiteSettings());
+    } catch (error) {
+        res.status(200).json(SITE_SETTING_DEFAULTS); // never break the storefront over this
+    }
+});
+
+app.patch('/api/admin/site-settings', verifyAdmin, authorizeRoles('superadmin', 'manager'), async (req, res) => {
+    try {
+        const body = req.body || {};
+        if (typeof body.fashionLaunched !== 'boolean') {
+            return res.status(400).json({ message: 'Send fashionLaunched as true or false.' });
+        }
+        await Setting.findOneAndUpdate(
+            { key: 'fashionLaunched' },
+            { $set: { value: body.fashionLaunched, updatedAt: new Date() } },
+            { upsert: true }
+        );
+        siteSettingsCache = null;
+        scheduleStorefrontRebuild(); // fashion pages appear in (or leave) the pre-rendered site and sitemap
+        console.log(`${SECTION_NAME} ${body.fashionLaunched ? 'launched' : 'set back to coming soon'} by ${req.admin.email}`);
+        res.status(200).json(await getSiteSettings());
+    } catch (error) {
+        console.error('Updating site settings failed:', error);
+        res.status(500).json({ message: 'Could not save the setting.' });
+    }
+});
+
+// Up to 8 images (fashion listings need close-ups of labels and any flaws)
+app.post('/api/products', verifyAdmin, authorizeRoles('superadmin', 'manager'), upload.array('images', 8), async (req, res) => {
     try {
         const { name, price, description, bottleSize, stockAmount, isActive, isOutOfStock, discountPercentage, category } = req.body;
+        const fashion = req.body.store === FASHION_STORE;
+        let fashionFields = {};
+        if (fashion) {
+            try {
+                fashionFields = cleanFashionFields(req.body, { requireAll: true });
+            } catch (validationError) {
+                return res.status(400).json({ message: validationError.message });
+            }
+        }
         
         const imagePaths = req.files ? req.files.map(file => file.path) : [];
         const primaryImage = imagePaths.length > 0 ? imagePaths[0] : '';
         
         const newProduct = new Product({ 
             name, price, description, 
-            bottleSize: bottleSize || '',
-            stockAmount: parseInt(stockAmount) || 0,
+            bottleSize: fashion ? '' : (bottleSize || ''),
+            // A fashion piece is one of a kind: 1 in stock, or 0 if it was listed as already sold
+            stockAmount: fashion ? (req.body.sold === 'true' ? 0 : 1) : (parseInt(stockAmount) || 0),
             discountPercentage: parseInt(discountPercentage) || 0,
             image: primaryImage, 
             images: imagePaths, 
             isActive: isActive === 'false' || isActive === false ? false : true,
-            isOutOfStock: isOutOfStock === 'true' || isOutOfStock === true,
-            category: cleanCategory(category)
+            isOutOfStock: fashion ? false : (isOutOfStock === 'true' || isOutOfStock === true),
+            category: fashion ? fashionFields.category : cleanCategory(category),
+            ...(fashion && { ...fashionFields, store: FASHION_STORE }),
         });
         
         await newProduct.save();
@@ -805,23 +924,36 @@ app.post('/api/products', verifyAdmin, authorizeRoles('superadmin', 'manager'), 
     }
 });
 
-// UPDATED: Now accepts an array of up to 5 images
-app.put('/api/products/:id', verifyAdmin, authorizeRoles('superadmin', 'manager'), upload.array('images', 5), async (req, res) => {
+app.put('/api/products/:id', verifyAdmin, authorizeRoles('superadmin', 'manager'), upload.array('images', 8), async (req, res) => {
     try {
         const { name, price, description, bottleSize, stockAmount, isActive, isOutOfStock, discountPercentage, category } = req.body;
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Product not found.' });
+        const existing = await Product.findById(req.params.id).select('store department').lean();
+        if (!existing) return res.status(404).json({ message: 'Product not found.' });
+        const fashion = isFashion(existing);
         
         let updateData = { 
-            name, price, description, bottleSize,
-            stockAmount: parseInt(stockAmount) || 0,
+            name, price, description,
             discountPercentage: parseInt(discountPercentage) || 0,
             isActive: isActive === 'false' || isActive === false ? false : true
         };
-        // Only change the switch when the admin panel sends it (older admin builds don't)
-        if (isOutOfStock !== undefined) {
-            updateData.isOutOfStock = isOutOfStock === 'true' || isOutOfStock === true;
-        }
-        if (category !== undefined) {
-            updateData.category = cleanCategory(category);
+        if (fashion) {
+            // Stock is managed with "Mark as sold" / "Relist", never by the edit form
+            try {
+                Object.assign(updateData, cleanFashionFields({ department: existing.department, ...req.body }));
+            } catch (validationError) {
+                return res.status(400).json({ message: validationError.message });
+            }
+        } else {
+            updateData.bottleSize = bottleSize;
+            updateData.stockAmount = parseInt(stockAmount) || 0;
+            // Only change the switch when the admin panel sends it (older admin builds don't)
+            if (isOutOfStock !== undefined) {
+                updateData.isOutOfStock = isOutOfStock === 'true' || isOutOfStock === true;
+            }
+            if (category !== undefined) {
+                updateData.category = cleanCategory(category);
+            }
         }
         
         if (req.files && req.files.length > 0) {
@@ -835,6 +967,26 @@ app.put('/api/products/:id', verifyAdmin, authorizeRoles('superadmin', 'manager'
         res.status(200).json({ status: 'success', data: { product: updatedProduct } });
     } catch (error) { 
         res.status(400).json({ message: "Failed to update product", error: error.message }); 
+    }
+});
+
+// Fashion: mark a piece sold (e.g. sold in person or on WhatsApp) or put it back on sale
+app.patch('/api/products/:id/availability', verifyAdmin, authorizeRoles('superadmin', 'manager'), async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Product not found.' });
+        const sold = (req.body || {}).sold;
+        if (typeof sold !== 'boolean') return res.status(400).json({ message: 'Send sold as true or false.' });
+        const product = await Product.findOneAndUpdate(
+            { _id: req.params.id, store: FASHION_STORE },
+            { $set: { stockAmount: sold ? 0 : 1, heldUntil: null, holdToken: '' } },
+            { returnDocument: 'after' }
+        ).select('-__v -holdToken').lean();
+        if (!product) return res.status(404).json({ message: 'Only Fashion & Accessories items can be marked as sold here.' });
+        scheduleStorefrontRebuild();
+        res.status(200).json({ status: 'success', data: { product } });
+    } catch (error) {
+        console.error('Changing availability failed:', error);
+        res.status(500).json({ message: 'Could not update the item.' });
     }
 });
 
@@ -1178,20 +1330,62 @@ const sendAdminPaymentAlert = (subject, rows) => {
 
 const findProductsByIds = (ids) =>
     Product.find({ _id: { $in: ids.filter((id) => mongoose.isValidObjectId(id)) } })
-        .select('name price discountPercentage image images bottleSize isActive isOutOfStock stockAmount')
+        .select('name price discountPercentage image images bottleSize isActive isOutOfStock stockAmount store size condition heldUntil holdToken')
         .lean();
 
 // Checked by the storefront right before the Paystack popup opens, so customers are
 // never charged for items that are out of stock or no longer sold.
+// One-of-a-kind fashion pieces are also held for this shopper for HOLD_MINUTES, so nobody else
+// can pay for them while their Paystack window is open.
+const cleanHoldToken = (value) => (typeof value === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(value) ? value : '');
+
 app.post('/api/orders/validate-cart', async (req, res) => {
     try {
-        const { cart, total } = await buildOrderCart((req.body || {}).cart, findProductsByIds);
-        res.status(200).json({ status: 'success', cart, total });
+        const body = req.body || {};
+        const holdToken = cleanHoldToken(body.holdToken);
+        const { fashionLaunched } = await getSiteSettings();
+        const { cart, total } = await buildOrderCart(body.cart, findProductsByIds, { fashionLaunched, holdToken });
+
+        const fashionLines = cart.filter((line) => line.store === FASHION_STORE);
+        let heldUntil = null;
+        if (fashionLines.length) {
+            if (!holdToken) throw new OrderError('Please refresh the page and try again.');
+            heldUntil = new Date(Date.now() + HOLD_MINUTES * 60 * 1000);
+            for (const line of fashionLines) {
+                const now = new Date();
+                const held = await Product.findOneAndUpdate(
+                    {
+                        _id: line.product, store: FASHION_STORE, stockAmount: { $gte: 1 },
+                        $or: [{ heldUntil: null }, { heldUntil: { $lte: now } }, { holdToken }],
+                    },
+                    { $set: { heldUntil, holdToken } }
+                );
+                if (!held) {
+                    // Someone else got there between the check and the hold: let go of what we took
+                    await Product.updateMany({ holdToken, store: FASHION_STORE }, { $set: { heldUntil: null, holdToken: '' } });
+                    throw new OrderError(`Sorry, ${line.name} has just been reserved by another shopper.`, 409);
+                }
+            }
+        }
+        res.status(200).json({ status: 'success', cart, total, heldUntil });
     } catch (error) {
         if (error instanceof OrderError) return res.status(error.status).json({ status: 'fail', message: error.message });
         console.error('Cart validation failed:', error);
         res.status(500).json({ status: 'fail', message: 'Could not check your cart. Please try again.' });
     }
+});
+
+// The shopper closed the payment window without paying: free their fashion holds straight away
+app.post('/api/orders/release-hold', limits.trackOrder, async (req, res) => {
+    const holdToken = cleanHoldToken((req.body || {}).holdToken);
+    if (holdToken) {
+        try {
+            await Product.updateMany({ holdToken, store: FASHION_STORE }, { $set: { heldUntil: null, holdToken: '' } });
+        } catch (error) {
+            console.error('Releasing holds failed (they expire on their own):', error.message);
+        }
+    }
+    res.status(200).json({ status: 'success' });
 });
 
 /** The metadata the storefront attached to a Paystack payment (Paystack may return it as a JSON string). */
@@ -1214,11 +1408,44 @@ const createPaidOrder = async ({ reference, payment, customer, clientCart, sourc
     if (paymentMetadata(payment).type === 'enrollment') {
         throw new OrderError(`This payment was for a training course, not a shop order. Please contact support with reference ${reference}.`);
     }
-    const { cart, total } = await buildOrderCart(clientCart, findProductsByIds);
+    // Money has already been taken, so the launch switch is not checked here: validate-cart did that
+    const { cart, total } = await buildOrderCart(clientCart, findProductsByIds, { afterPayment: true });
     const expectedKobo = toKobo(total);
     if (payment.amount < expectedKobo) {
         console.error(`Underpayment for ${reference}: paid ${payment.amount} kobo, expected ${expectedKobo} kobo`);
         throw new OrderError(`The amount paid does not match your order total. Please contact support with reference ${reference}.`);
+    }
+
+    // One-of-a-kind pieces: only the first payment can have them. Claim each one atomically.
+    const fashionLines = cart.filter((line) => line.store === FASHION_STORE);
+    const claimed = [];
+    const missed = [];
+    for (const line of fashionLines) {
+        const won = await Product.findOneAndUpdate(
+            { _id: line.product, store: FASHION_STORE, stockAmount: { $gte: 1 } },
+            { $inc: { stockAmount: -1 }, $set: { heldUntil: null, holdToken: '' } }
+        );
+        (won ? claimed : missed).push(line);
+    }
+    if (missed.length) {
+        // Put back what this order took, then record a cancelled order so the refund is tracked
+        if (claimed.length) await restoreStock(Product, claimed);
+        const names = missed.map((line) => line.name).join(', ');
+        const soldOutOrder = await new Order({
+            reference, customer, cart, total: payment.amount / 100,
+            status: 'Cancelled', cancelledBy: 'system', cancelledAt: new Date(), refundStatus: 'Pending',
+            cancelReason: `Sold to another customer before this payment went through: ${names}`,
+        }).save();
+        console.log(`Order ${soldOutOrder._id} for ${reference} cancelled: ${names} already sold`);
+        await sendStatusEmail(soldOutOrder, 'Cancelled');
+        await sendAdminPaymentAlert(`Refund needed: ${names} was already sold`, [
+            ['Reference', reference],
+            ['Amount to refund', `₦${(payment.amount / 100).toLocaleString()}`],
+            ['Customer', `${customer.name} (${customer.email}, ${customer.phone})`],
+            ['What happened', 'Another customer paid for this one-of-a-kind item first. The order was cancelled automatically and the customer was told a full refund takes 1 to 2 weeks.'],
+            ['Next step', 'Refund the payment in Paystack, then mark the order as refunded in the admin panel (Orders → Refund due).'],
+        ]);
+        return soldOutOrder;
     }
 
     const savedOrder = await new Order({
@@ -1230,10 +1457,10 @@ const createPaidOrder = async ({ reference, payment, customer, clientCart, sourc
     }).save();
     console.log(`✅ Order ${savedOrder._id} created for ${reference} (via ${source})`);
 
-    // Take the sold quantities off stock
+    // Take the sold quantities off stock (fashion pieces were claimed above)
     let lowStock = [];
     try {
-        lowStock = await deductStock(Product, cart);
+        lowStock = await deductStock(Product, cart.filter((line) => line.store !== FASHION_STORE));
         savedOrder.stockDeducted = true;
         await savedOrder.save();
     } catch (stockError) {

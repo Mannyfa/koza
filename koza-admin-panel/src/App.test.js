@@ -45,7 +45,7 @@ test('shows the login screen when signed out', () => {
 
 test('editing a product updates the row in place, with an in-app notice and no reload', async () => {
     mockServer({
-        'GET /products': () => json(200, { data: { products: PRODUCTS } }),
+        'GET /products?preview=1': () => json(200, { data: { products: PRODUCTS } }),
         'GET /products/categories': () => json(200, { categories: ['Perfume', 'Diffuser', 'Car Diffuser'] }),
         'PUT /products/p1': () => json(200, { data: { product: { ...PRODUCTS[0], name: 'Oud Royale Intense', category: 'Car Diffuser' } } }),
     });
@@ -59,13 +59,13 @@ test('editing a product updates the row in place, with an in-app notice and no r
     expect(await screen.findByRole('status')).toHaveTextContent('"Oud Royale Intense" updated');
     expect(screen.getByText('Oud Royale Intense')).toBeInTheDocument();
     expect(screen.queryByText(/loading products/i)).not.toBeInTheDocument();
-    expect(callsTo('GET /products')).toHaveLength(1); // the list was not downloaded again
+    expect(callsTo('GET /products?preview=1')).toHaveLength(1); // the list was not downloaded again
     expect(window.alert).not.toHaveBeenCalled();
 });
 
 test('deleting asks in an in-app dialog and removes only that row', async () => {
     mockServer({
-        'GET /products': () => json(200, { data: { products: PRODUCTS } }),
+        'GET /products?preview=1': () => json(200, { data: { products: PRODUCTS } }),
         'GET /products/categories': () => json(200, { categories: ['Perfume'] }),
         'DELETE /products/p2': () => Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve(null) }),
     });
@@ -84,7 +84,7 @@ test('deleting asks in an in-app dialog and removes only that row', async () => 
 
 test('a failed save shows the error and keeps the form open', async () => {
     mockServer({
-        'GET /products': () => json(200, { data: { products: PRODUCTS } }),
+        'GET /products?preview=1': () => json(200, { data: { products: PRODUCTS } }),
         'GET /products/categories': () => json(200, { categories: ['Perfume'] }),
         'PUT /products/p1': () => json(400, { message: 'Price must be a number' }),
     });
@@ -198,4 +198,87 @@ test('dashboard lists refunds still to make', async () => {
     expect(within(card).getByText('#444444 · Ada')).toBeInTheDocument();
     fireEvent.click(within(card).getByRole('button', { name: 'Open in Orders →' }));
     expect(setPage).toHaveBeenCalledWith('orders');
+});
+
+// --- Opevicky Fashion & Accessories ---
+const FashionPage = require('./pages/FashionPage').default;
+const FASHION = [
+    { _id: 'f1', store: 'fashion', name: 'Floral Midi Dress', price: 18000, stockAmount: 1, isActive: true, department: 'Women', category: 'Dresses', size: 'UK 12', condition: 'Like new', createdAt: '2026-12-10' },
+    { _id: 'f2', store: 'fashion', name: 'Gold Hoop Earrings', price: 6000, stockAmount: 0, isActive: true, department: 'Jewellery', category: 'Earrings', condition: 'Very good', createdAt: '2026-12-09' },
+];
+
+test('fashion items are kept off the perfume Products page', async () => {
+    mockServer({
+        'GET /products?preview=1': () => json(200, { data: { products: [...PRODUCTS, ...FASHION] } }),
+        'GET /products/categories': () => json(200, { categories: ['Perfume'] }),
+    });
+    renderWithFeedback(<ProductsPage adminRole="manager" />);
+    expect(await screen.findByText('Oud Royale')).toBeInTheDocument();
+    expect(screen.queryByText('Floral Midi Dress')).not.toBeInTheDocument();
+});
+
+test('Fashion page: coming-soon launch switch, status filters and mark as sold', async () => {
+    mockServer({
+        'GET /products?preview=1': () => json(200, { data: { products: [...PRODUCTS, ...FASHION] } }),
+        'GET /products/categories': () => json(200, { categories: [], fashion: { departments: { Women: ['Dresses'], Men: ['Shoes'], Jewellery: ['Earrings'] }, conditions: ['Like new', 'Good'] } }),
+        'GET /site-settings': () => json(200, { fashionLaunched: false }),
+        'PATCH /admin/site-settings': () => json(200, { fashionLaunched: true }),
+        'PATCH /products/f1/availability': () => json(200, { data: { product: { ...FASHION[0], stockAmount: 0 } } }),
+    });
+    renderWithFeedback(<FashionPage adminRole="manager" />);
+
+    const launch = await screen.findByRole('region', { name: 'Launch status' });
+    expect(await within(launch).findByText('● Coming soon')).toBeInTheDocument();
+    expect(within(launch).getByRole('link', { name: /Preview on website/ })).toHaveAttribute('href', expect.stringMatching(/\/fashion\?preview=1$/));
+    expect(screen.queryByText('Oud Royale')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sold' }));
+    expect(screen.queryByText('Floral Midi Dress')).not.toBeInTheDocument();
+    expect(screen.getByText('Gold Hoop Earrings')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filter by status' })).getByRole('button', { name: 'All' }));
+
+    const row = (await screen.findByText('Floral Midi Dress')).closest('tr');
+    fireEvent.click(within(row).getByRole('button', { name: 'Mark sold' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Mark as sold' }));
+    await waitFor(() => expect(callsTo('PATCH /products/f1/availability')).toHaveLength(1));
+    expect(JSON.parse(callsTo('PATCH /products/f1/availability')[0][1].body)).toEqual({ sold: true });
+    expect(await within(row).findByRole('button', { name: 'Relist' })).toBeInTheDocument();
+
+    fireEvent.click(within(launch).getByRole('button', { name: 'Launch section' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Launch now' }));
+    expect(await within(launch).findByText('● Live on the website')).toBeInTheDocument();
+    expect(JSON.parse(callsTo('PATCH /admin/site-settings')[0][1].body)).toEqual({ fashionLaunched: true });
+});
+
+test('adding a fashion item sends the fashion fields and measurements', async () => {
+    mockServer({
+        'GET /products?preview=1': () => json(200, { data: { products: [] } }),
+        'GET /products/categories': () => json(200, { categories: [] }),
+        'GET /site-settings': () => json(200, { fashionLaunched: false }),
+        'POST /products': (options) => json(201, { data: { product: { _id: 'f9', store: 'fashion', stockAmount: 1, ...Object.fromEntries(options.body.entries()) } } }),
+    });
+    renderWithFeedback(<FashionPage adminRole="manager" />);
+    expect(await screen.findByText(/No fashion items yet/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Item' }));
+    fireEvent.change(screen.getByLabelText('Item name'), { target: { value: 'Denim Jacket' } });
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'Men' } });
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Jackets & Outerwear' } });
+    // Suggested measurements appear for the category
+    fireEvent.change(screen.getByLabelText('Chest value'), { target: { value: '44 in' } });
+    fireEvent.click(screen.getByLabelText(/^Good/));
+    fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'L' } });
+    fireEvent.change(screen.getByLabelText('Price (₦)'), { target: { value: '15000' } });
+    const photo = new File(['x'], 'front.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText(/Photos/), { target: { files: [photo] } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Add Item' }).closest('form'));
+
+    await waitFor(() => expect(callsTo('POST /products')).toHaveLength(1));
+    const sent = callsTo('POST /products')[0][1].body;
+    expect(sent.get('store')).toBe('fashion');
+    expect(sent.get('department')).toBe('Men');
+    expect(sent.get('condition')).toBe('Good');
+    expect(JSON.parse(sent.get('measurements'))).toEqual([{ label: 'Chest', value: '44 in' }]);
+    expect(sent.getAll('images')).toHaveLength(1);
+    expect(await screen.findByText('Denim Jacket')).toBeInTheDocument();
 });

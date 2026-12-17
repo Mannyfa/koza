@@ -40,13 +40,22 @@ const SOCIAL_LINKS = [
     `https://wa.me/${WHATSAPP_NUMBER}`,
 ];
 const SNAPSHOT_FIELDS = ['_id', 'name', 'price', 'image', 'images', 'description', 'bottleSize', 'stockAmount',
-    'isActive', 'isOutOfStock', 'category', 'discountPercentage', 'reviews'];
+    'isActive', 'isOutOfStock', 'category', 'discountPercentage', 'reviews',
+    // Opevicky Fashion & Accessories (only sent by the API once that section has launched)
+    'store', 'department', 'size', 'condition', 'brand', 'colour', 'material', 'flaws', 'measurements', 'createdAt'];
+const FASHION_NAME = 'Opevicky Fashion & Accessories';
+const FASHION_DEPARTMENTS = [
+    ['Women', '/fashion/women', 'Dresses, tops, skirts, denim, jackets, shoes and bags for women.'],
+    ['Men', '/fashion/men', 'Shirts, trousers, denim, jackets and shoes for men.'],
+    ['Jewellery', '/fashion/jewellery', 'Necklaces, earrings, bracelets, rings and watches.'],
+];
+const isFashion = (p) => p && p.store === 'fashion';
 
 // ---------- helpers (kept in step with src/utils/formatters.js) ----------
 const slugify = (text = '') => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 const productSlug = (p) => {
     const id = String(p._id || p.id || '');
-    const base = slugify(`${p.name || ''} ${p.bottleSize || ''}`);
+    const base = slugify(`${p.name || ''} ${p.bottleSize || p.size || ''}`);
     return id ? `${base}-${id.slice(-6).toLowerCase()}` : base;
 };
 const effectivePrice = (p) => (p.discountPercentage > 0 ? p.price - p.price * (p.discountPercentage / 100) : p.price);
@@ -94,8 +103,11 @@ const fetchProducts = async () => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             const products = (json.data && json.data.products) || [];
-            return products.filter((p) => p.isActive !== false && p.name)
-                .sort((a, b) => Number(isOutOfStock(a)) - Number(isOutOfStock(b))); // in-stock first, like the live site
+            return {
+                fashionLaunched: json.fashionLaunched === true,
+                products: products.filter((p) => p.isActive !== false && p.name)
+                    .sort((a, b) => Number(isOutOfStock(a)) - Number(isOutOfStock(b))), // in-stock first, like the live site
+            };
         } catch (error) {
             console.warn(`  prerender: fetching products failed (attempt ${attempt}/4): ${error.message}`);
             if (attempt < 4) await new Promise((r) => setTimeout(r, 5000 * attempt));
@@ -126,7 +138,7 @@ const STYLE = `<style>
 .pr footer{border-top:1px solid #e5e5e5;padding:32px 24px;text-align:center;font-size:12px;color:#777}
 </style>`;
 
-const NAV = [['/', 'Home'], ['/shop', 'Shop'], ['/learn', 'Learn'], ['/about', 'About'], ['/contact', 'Contact']];
+const NAV = [['/', 'Home'], ['/shop', 'Shop'], ['/fashion', 'Fashion'], ['/learn', 'Learn'], ['/about', 'About'], ['/contact', 'Contact']];
 
 const shell = (bodyHtml) => `${STYLE}<div class="pr">
 <header><a href="/">Opevicky</a><nav>${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</nav></header>
@@ -139,7 +151,7 @@ const productCard = (p) => `<li><a href="/product/${productSlug(p)}">
 ${imageUrl(p) ? `<img src="${escapeHtml(imageUrl(p))}" alt="${escapeHtml(plainText(p.name))}" loading="lazy" width="300" height="400">` : ''}
 <span>${escapeHtml(plainText(p.name))}</span></a><br>
 <span class="price">${formatPrice(effectivePrice(p))}</span>${p.discountPercentage > 0 ? ` <s class="muted">${formatPrice(p.price)}</s>` : ''}
-${isOutOfStock(p) ? ' <span class="muted">Out of stock</span>' : ''}</li>`;
+${isOutOfStock(p) ? ` <span class="muted">${isFashion(p) ? 'Sold' : 'Out of stock'}</span>` : ''}</li>`;
 
 /** Replaces the head tags and #root content of the built template. */
 const renderPage = (template, { title, description, urlPath, image, type = 'website', robots = 'index, follow', structuredData = [], body }) => {
@@ -182,7 +194,49 @@ const writePage = (urlPath, html) => {
 };
 
 // ---------- pages ----------
-const staticPages = (products) => {
+/** /fashion pages: the shop once launched, otherwise the "coming soon" page. */
+const fashionPages = (items, launched) => {
+    const list = (rows) => (rows.length ? `<ul class="grid">${rows.map(productCard).join('')}</ul>` : '<p>New pieces are on their way. Check back soon.</p>');
+    const intro = 'Hand-picked thrifted fashion for women and men, plus jewellery. Every piece is one of a kind, honestly graded and measured by hand.';
+    if (!launched) {
+        return [{
+            urlPath: '/fashion',
+            title: `${FASHION_NAME} | Coming Soon`,
+            description: `Coming soon from Opevicky: ${intro}`,
+            body: `<h1>Coming Soon: ${FASHION_NAME}</h1><p>${intro}</p>
+${FASHION_DEPARTMENTS.map(([name, , blurb]) => `<h2>${name}</h2><p>${blurb}</p>`).join('')}
+<p><a href="https://wa.me/${WHATSAPP_NUMBER}">Ask us on WhatsApp to be told when it opens</a> · <a href="/shop">Shop fragrances</a></p>`,
+        }];
+    }
+    return [
+        {
+            urlPath: '/fashion',
+            title: `${FASHION_NAME} | Thrifted Fashion & Jewellery in Nigeria`,
+            description: 'Hand-picked thrifted fashion for women and men, plus jewellery. One-of-a-kind pieces, honestly graded and measured, from Opevicky.',
+            body: `<h1>${FASHION_NAME}</h1><p>${intro}</p>
+<p>${FASHION_DEPARTMENTS.map(([name, href]) => `<a href="${href}">${name}</a>`).join(' · ')} · <a href="/size-guide">Size guide</a></p>
+${list(items.filter((p) => !isOutOfStock(p)).slice(0, 24))}`,
+        },
+        ...FASHION_DEPARTMENTS.map(([name, href, blurb]) => ({
+            urlPath: href,
+            title: `${name === 'Jewellery' ? 'Pre-loved Jewellery' : `${name}’s Thrifted Fashion`} | ${FASHION_NAME}`,
+            description: `One-of-a-kind pieces from ${FASHION_NAME}. ${blurb}`,
+            body: `<h1>${name === 'Jewellery' ? 'Jewellery' : `${name}’s Fashion`}</h1><p>${blurb} Every piece is one of a kind.</p>${list(items.filter((p) => p.department === name))}`,
+        })),
+    ];
+};
+
+const sizeGuidePage = () => ({
+    urlPath: '/size-guide',
+    title: `Size Guide | ${FASHION_NAME}`,
+    description: 'How Opevicky measures and grades every thrifted piece, with women’s, men’s and shoe size conversions.',
+    body: `<h1>Size Guide</h1><p>Every ${FASHION_NAME} item is measured by hand, laid flat, in inches. Compare the measurements with clothes you own that fit you well.</p>
+<h2>Condition grades</h2><ul><li>New with tags: never worn, original tags attached.</li><li>Like new: worn once or twice, no signs of wear.</li><li>Very good: lightly worn, no flaws worth noting.</li><li>Good: visible wear or small flaws, described and photographed.</li></ul>`,
+});
+
+const staticPages = (allProducts, fashionLaunched) => {
+    const products = allProducts.filter((p) => !isFashion(p));
+    const fashionItems = allProducts.filter(isFashion);
     const featured = products.filter((p) => !isOutOfStock(p)).slice(0, 12);
     const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
     const productList = (list) => (list.length ? `<ul class="grid">${list.map(productCard).join('')}</ul>` : '<p>Browse the collection in our shop.</p>');
@@ -257,6 +311,9 @@ ${categories.length ? `<h2>Shop by category</h2><p>${categories.map(escapeHtml).
         },
         policyPage(policies.business),
         policyPage(policies.delivery),
+        policyPage(policies.fashion),
+        sizeGuidePage(),
+        ...fashionPages(fashionItems, fashionLaunched),
     ];
 };
 
@@ -269,8 +326,15 @@ const productPage = (p) => {
         .map((img) => (img.startsWith('http') ? img : `${API_BASE}/${img}`));
     const reviews = Array.isArray(p.reviews) ? p.reviews.filter((r) => Number(r.rating) > 0) : [];
     const avgRating = reviews.length ? reviews.reduce((s, r) => s + Number(r.rating), 0) / reviews.length : 0;
-    const details = [p.category, p.bottleSize].map(plainText).filter(Boolean).join(', ');
-    const description = truncate(`${name}${details ? ` (${details})` : ''} for ${formatPrice(price)}${soldOut ? ', currently out of stock' : ''}. ${p.description || DEFAULT_DESCRIPTION}`);
+    const fashion = isFashion(p);
+    const details = (fashion
+        ? [p.category, p.size && `Size ${p.size}`, p.condition, p.brand]
+        : [p.category, p.bottleSize]).map(plainText).filter(Boolean).join(', ');
+    const fallbackText = fashion ? `A hand-picked, one-of-a-kind piece from ${FASHION_NAME}.` : DEFAULT_DESCRIPTION;
+    const description = truncate(`${name}${details ? ` (${details})` : ''} for ${formatPrice(price)}${soldOut ? (fashion ? ', sold' : ', currently out of stock') : ''}. ${p.description || fallbackText}`);
+    const shopLink = fashion
+        ? [p.department ? `/fashion/${String(p.department).toLowerCase()}` : '/fashion', p.department || FASHION_NAME]
+        : ['/shop', 'Shop'];
 
     const productData = {
         '@context': 'https://schema.org',
@@ -279,16 +343,18 @@ const productPage = (p) => {
         sku: String(p._id),
         image: images,
         description: truncate(p.description || description, 5000),
-        brand: { '@type': 'Brand', name: SITE_NAME },
+        brand: { '@type': 'Brand', name: (fashion && plainText(p.brand)) || SITE_NAME },
         ...(p.category && { category: p.category }),
-        ...(p.bottleSize && { size: p.bottleSize }),
+        ...((p.bottleSize || p.size) && { size: p.bottleSize || p.size }),
+        ...(p.colour && { color: p.colour }),
+        ...(p.material && { material: p.material }),
         offers: {
             '@type': 'Offer',
             url: absolute(`/product/${slug}`),
             priceCurrency: 'NGN',
             price: Math.round(price),
             availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-            itemCondition: 'https://schema.org/NewCondition',
+            itemCondition: fashion && p.condition !== 'New with tags' ? 'https://schema.org/UsedCondition' : 'https://schema.org/NewCondition',
             seller: { '@type': 'Organization', name: SITE_NAME },
         },
         ...(reviews.length && {
@@ -305,14 +371,19 @@ const productPage = (p) => {
         '@context': 'https://schema.org', '@type': 'BreadcrumbList',
         itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: absolute('/') },
-            { '@type': 'ListItem', position: 2, name: 'Shop', item: absolute('/shop') },
+            { '@type': 'ListItem', position: 2, name: shopLink[1], item: absolute(shopLink[0]) },
             { '@type': 'ListItem', position: 3, name, item: absolute(`/product/${slug}`) },
         ],
     };
 
     const descriptionHtml = plainText(p.description)
         ? String(p.description).split(/\n+/).map((line) => line.trim()).filter(Boolean).map((line) => `<p>${escapeHtml(line.replace(/^[-*]\s*/, ''))}</p>`).join('')
-        : `<p>${escapeHtml(DEFAULT_DESCRIPTION)}</p>`;
+        : `<p>${escapeHtml(fallbackText)}</p>`;
+    const fashionHtml = fashion ? [
+        p.flaws ? `<p><strong>Flaws:</strong> ${escapeHtml(p.flaws)}</p>` : '<p><strong>Flaws:</strong> none that we could find.</p>',
+        Array.isArray(p.measurements) && p.measurements.length
+            ? `<h2>Measurements</h2><ul>${p.measurements.map((m) => `<li>${escapeHtml(m.label)}: ${escapeHtml(m.value)}</li>`).join('')}</ul>` : '',
+    ].join('') : '';
 
     return {
         urlPath: `/product/${slug}`,
@@ -321,15 +392,15 @@ const productPage = (p) => {
         image: images[0],
         type: 'product',
         structuredData: [productData, breadcrumbs],
-        body: `<p class="muted"><a href="/">Home</a> / <a href="/shop">Shop</a>${p.category ? ` / ${escapeHtml(p.category)}` : ''}</p>
+        body: `<p class="muted"><a href="/">Home</a> / <a href="${shopLink[0]}">${escapeHtml(shopLink[1])}</a>${p.category ? ` / ${escapeHtml(p.category)}` : ''}</p>
 <div class="product">
 ${images[0] ? `<img src="${escapeHtml(images[0])}" alt="${escapeHtml(name)}" width="520" height="693">` : '<div></div>'}
 <div><h1>${escapeHtml(name)}</h1>
-<p class="muted">${escapeHtml(details || 'Standard size')}</p>
+<p class="muted">${escapeHtml(details || (fashion ? 'One of a kind' : 'Standard size'))}</p>
 <p class="price">${formatPrice(price)}${p.discountPercentage > 0 ? ` <s class="muted">${formatPrice(p.price)}</s> (${p.discountPercentage}% off)` : ''}</p>
-<p>${soldOut ? 'Out of stock' : 'In stock'}${reviews.length ? ` · Rated ${avgRating.toFixed(1)} out of 5 from ${reviews.length} review${reviews.length === 1 ? '' : 's'}` : ''}</p>
-<h2>The details</h2>${descriptionHtml}
-<p><a href="/shop">Back to the shop</a></p></div></div>`,
+<p>${soldOut ? (fashion ? 'Sold' : 'Out of stock') : (fashion ? 'One of a kind: only 1 available' : 'In stock')}${reviews.length ? ` · Rated ${avgRating.toFixed(1)} out of 5 from ${reviews.length} review${reviews.length === 1 ? '' : 's'}` : ''}</p>
+<h2>The details</h2>${descriptionHtml}${fashionHtml}
+<p><a href="${shopLink[0]}">Back to ${fashion ? escapeHtml(FASHION_NAME) : 'the shop'}</a></p></div></div>`,
     };
 };
 
@@ -343,7 +414,7 @@ const writeSitemap = (pages) => {
     const urls = pages
         .filter((p) => p.urlPath !== '/track')
         .map((p) => {
-            const priority = p.urlPath === '/' ? '1.0' : p.urlPath === '/shop' ? '0.9' : p.urlPath.startsWith('/product/') ? '0.8' : '0.6';
+            const priority = p.urlPath === '/' ? '1.0' : (p.urlPath === '/shop' || p.urlPath === '/fashion') ? '0.9' : p.urlPath.startsWith('/product/') ? '0.8' : '0.6';
             const imageTag = p.image ? `<image:image><image:loc>${escapeHtml(p.image)}</image:loc></image:image>` : '';
             return `<url><loc>${escapeHtml(absolute(p.urlPath))}</loc><lastmod>${today}</lastmod><priority>${priority}</priority>${imageTag}</url>`;
         });
@@ -382,7 +453,8 @@ const writeRobots = () => {
     fs.writeFileSync(path.join(BUILD_DIR, 'app-shell.html'), template);
 
     const fetched = await fetchProducts();
-    const products = fetched || [];
+    const products = fetched ? fetched.products : [];
+    const fashionLaunched = Boolean(fetched && fetched.fashionLaunched);
     if (!fetched) console.warn('  prerender: could not reach the API; writing pages without products.');
 
     // Product snapshot used by the site while the live API wakes up
@@ -391,7 +463,7 @@ const writeRobots = () => {
         fs.writeFileSync(path.join(BUILD_DIR, 'products-snapshot.json'), JSON.stringify({ generatedAt: new Date().toISOString(), products: snapshot }));
     }
 
-    const pages = staticPages(products);
+    const pages = staticPages(products, fashionLaunched);
     const seen = new Set();
     for (const p of products) {
         const slug = productSlug(p);

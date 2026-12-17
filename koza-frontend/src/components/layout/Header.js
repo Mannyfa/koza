@@ -8,7 +8,7 @@ import ThemeToggle from './ThemeToggle';
 const userMenuItem = 'w-full text-left block px-4 py-3 text-xs tracking-widest uppercase transition-colors';
 
 // --- Header: Editorial & Stark (Always White) ---
-const Header = ({ setMobileMenuOpen, onNavigate, cartCount, onSearch, products, onProductClick, currentUser, onLogout }) => {
+const Header = ({ announcement, fashionLaunched = false, setMobileMenuOpen, onNavigate, cartCount, onSearch, products, onProductClick, currentUser, onLogout }) => {
     const [scrolled, setScrolled] = useState(false);
     const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -25,11 +25,12 @@ const Header = ({ setMobileMenuOpen, onNavigate, cartCount, onSearch, products, 
     };
 
     return (
-        <header className={`fixed top-0 w-full z-40 transition-all duration-500 bg-white/95 backdrop-blur-md border-b border-gray-200 ${scrolled ? 'py-4 shadow-sm' : 'py-6'}`}>
-            <nav className="max-w-screen-2xl mx-auto px-6 lg:px-12 flex items-center justify-between">
+        <header className={`fixed top-0 w-full z-40 transition-all duration-500 bg-white/95 backdrop-blur-md border-b border-gray-200 ${scrolled ? 'shadow-sm' : ''}`}>
+            {announcement}
+            <nav className={`max-w-screen-2xl mx-auto px-6 lg:px-12 flex items-center justify-between transition-all duration-500 ${scrolled ? 'py-4' : 'py-6'}`}>
 
                 <div className="flex items-center gap-4 sm:gap-6 w-1/3">
-                    <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden text-[#111] hover:opacity-50 transition-opacity" aria-label="Open menu">
+                    <button onClick={() => setMobileMenuOpen(true)} className="min-[1340px]:hidden text-[#111] hover:opacity-50 transition-opacity" aria-label="Open menu">
                         <MenuIcon />
                     </button>
                     <button onClick={() => setMobileSearchOpen((open) => !open)} className="lg:hidden text-[#111] hover:opacity-50 transition-opacity" aria-label={mobileSearchOpen ? 'Close search' : 'Search'} aria-expanded={mobileSearchOpen}>
@@ -52,10 +53,15 @@ const Header = ({ setMobileMenuOpen, onNavigate, cartCount, onSearch, products, 
                 </div>
 
                 <div className="flex items-center justify-end gap-6 w-1/3 text-[#111] relative">
-                    <div className="hidden lg:flex items-center gap-8 mr-4">
-                        {navLinks.map((link) => (
-                            <button key={link.name} onClick={() => onNavigate(link.page)} className="text-xs font-medium tracking-[0.15em] uppercase hover:opacity-50 transition-opacity">
+                    {/* Full link row only where it fits beside the centred logo; the menu button covers smaller screens.
+                        "Home" is left out here because the logo already goes home. */}
+                    <div className="hidden min-[1340px]:flex items-center gap-6 mr-2">
+                        {navLinks.filter((link) => link.page !== 'home').map((link) => (
+                            <button key={link.name} onClick={() => onNavigate(link.page)} className="relative text-xs font-medium tracking-[0.15em] uppercase hover:opacity-50 transition-opacity">
                                 {link.name}
+                                {link.fashion && (
+                                    <span className="absolute -top-3 -right-5 text-[8px] font-bold tracking-wider bg-[#D4AF37] text-[#111] px-1 leading-tight">{fashionLaunched ? 'New' : 'Soon'}</span>
+                                )}
                             </button>
                         ))}
                     </div>
@@ -98,7 +104,7 @@ const Header = ({ setMobileMenuOpen, onNavigate, cartCount, onSearch, products, 
 
             {/* Mobile search bar */}
             {mobileSearchOpen && (
-                <div className="lg:hidden max-w-screen-2xl mx-auto px-6 pt-4">
+                <div className="lg:hidden max-w-screen-2xl mx-auto px-6 pb-4">
                     <SearchBox
                         products={products}
                         onSearch={onSearch}

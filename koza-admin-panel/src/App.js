@@ -7,12 +7,13 @@ import Sidebar from './components/Sidebar';
 import { clearResourceCache } from './hooks/useCachedResource';
 import AnalyticsPage from './pages/AnalyticsPage';
 import EnrollmentsPage from './pages/EnrollmentsPage';
+import FashionPage from './pages/FashionPage';
 import LoginPage from './pages/LoginPage';
 import OrdersPage from './pages/OrdersPage';
 import ProductsPage from './pages/ProductsPage';
 import SettingsPage from './pages/SettingsPage';
 
-const PAGES = ['analytics', 'orders', 'products', 'enrollments', 'settings'];
+const PAGES = ['analytics', 'orders', 'products', 'fashion', 'enrollments', 'settings'];
 
 // Remember the open page in the address (#orders) so a refresh stays put
 const pageFromHash = () => {
@@ -94,6 +95,7 @@ export default function App() {
                         {page === 'analytics' && <AnalyticsPage setPage={setPage} />}
                         {page === 'orders' && <OrdersPage adminRole={adminRole} />}
                         {page === 'products' && <ProductsPage adminRole={adminRole} />}
+                        {page === 'fashion' && <FashionPage adminRole={adminRole} />}
                         {page === 'enrollments' && <EnrollmentsPage adminRole={adminRole} />}
                         {page === 'settings' && (adminRole === 'superadmin' ? <SettingsPage /> : <AnalyticsPage setPage={setPage} />)}
                     </main>

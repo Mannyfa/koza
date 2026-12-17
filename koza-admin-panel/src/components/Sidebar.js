@@ -1,6 +1,6 @@
 import React from 'react';
 import InstallApp from './InstallApp';
-import { ChartIcon, LearnIcon, OrdersIcon, ProductsIcon, SettingsIcon, XIcon } from './Icons';
+import { ChartIcon, FashionIcon, LearnIcon, OrdersIcon, ProductsIcon, SettingsIcon, XIcon } from './Icons';
 
 const Sidebar = ({ current, setPage, isOpen, setIsOpen, adminRole }) => (
     <>
@@ -36,6 +36,12 @@ const Sidebar = ({ current, setPage, isOpen, setIsOpen, adminRole }) => (
                     className={`w-full flex items-center space-x-3 p-3 rounded-lg transition ${current === 'products' ? 'bg-blue-600' : 'hover:bg-slate-800'}`}
                 >
                     <ProductsIcon /><span>Products</span>
+                </button>
+                <button 
+                    onClick={() => { setPage('fashion'); setIsOpen(false); }} 
+                    className={`w-full flex items-center space-x-3 p-3 rounded-lg transition ${current === 'fashion' ? 'bg-blue-600' : 'hover:bg-slate-800'}`}
+                >
+                    <FashionIcon /><span>Fashion</span>
                 </button>
                 <button 
                     onClick={() => { setPage('enrollments'); setIsOpen(false); }} 

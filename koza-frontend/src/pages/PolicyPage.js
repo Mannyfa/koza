@@ -4,7 +4,11 @@ import { pageMotionProps } from '../animations/variants';
 import policies from '../data/policies.json';
 import { linkUnderline, pageShell } from '../styles/classNames';
 
-const POLICY_BY_PAGE = { [policies.business.page]: policies.business, [policies.delivery.page]: policies.delivery };
+const POLICY_BY_PAGE = {
+    [policies.business.page]: policies.business,
+    [policies.delivery.page]: policies.delivery,
+    [policies.fashion.page]: policies.fashion,
+};
 
 const Block = ({ block }) => {
     if (Array.isArray(block)) {
@@ -30,10 +34,11 @@ const Block = ({ block }) => {
     return <p className="mb-6 text-sm leading-relaxed">{block}</p>;
 };
 
-/** Business Policy (/policies) and Delivery Information (/delivery), from data/policies.json. */
+/** Business Policy (/policies), Delivery Information (/delivery) and the Fashion & Accessories policy (/fashion-policy), from data/policies.json. */
 const PolicyPage = ({ page, onNavigate }) => {
     const policy = POLICY_BY_PAGE[page] || policies.business;
     const other = policy === policies.business ? policies.delivery : policies.business;
+    const isFashionPolicy = policy === policies.fashion;
 
     // Contents links scroll within the page instead of changing the address
     const jumpTo = (e, id) => {
@@ -46,7 +51,7 @@ const PolicyPage = ({ page, onNavigate }) => {
         <motion.div {...pageMotionProps} className={pageShell}>
             <article className="max-w-3xl mx-auto px-6">
                 <header className="text-center border-b border-gray-200 dark:border-gray-800 pb-12 mb-12">
-                    <p className="text-xs font-bold tracking-[0.3em] uppercase text-gray-400 mb-6">Opevicky Scents</p>
+                    <p className="text-xs font-bold tracking-[0.3em] uppercase text-gray-400 mb-6">{isFashionPolicy ? 'Opevicky Fashion & Accessories' : 'Opevicky Scents'}</p>
                     <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-[#111] dark:text-white mb-6">{policy.title}</h1>
                     {policy.intro.map((text) => (
                         <p key={text} className="text-sm md:text-base text-gray-500 leading-relaxed max-w-2xl mx-auto">{text}</p>
@@ -80,6 +85,7 @@ const PolicyPage = ({ page, onNavigate }) => {
 
                 <footer className="border-t border-gray-200 dark:border-gray-800 pt-10 flex flex-col sm:flex-row gap-6 justify-center items-center text-center">
                     <button onClick={() => onNavigate('contact')} className={linkUnderline}>Questions? Contact Us</button>
+                    {isFashionPolicy && <button onClick={() => onNavigate('size-guide')} className={linkUnderline}>Size Guide</button>}
                     <button onClick={() => onNavigate(other.page)} className={linkUnderline}>Read our {other.navLabel}</button>
                 </footer>
             </article>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
+import { isFashion, loadProducts } from '../api/products';
 import { useFeedback } from '../components/Feedback';
 import Modal from '../components/Modal';
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../components/Icons';
@@ -12,7 +13,6 @@ const EMPTY_FORM = {
 };
 const productsPerPage = 10;
 
-const loadProducts = async () => (await api('/products', { auth: false })).data.products;
 const loadCategories = async () => {
     const data = await api('/products/categories', { auth: false });
     return Array.isArray(data.categories) && data.categories.length ? data.categories : PRODUCT_CATEGORIES;
@@ -22,7 +22,8 @@ const ProductsPage = ({ adminRole }) => {
     const { notify, confirm } = useFeedback();
     const { data: productData, setData: setProducts, loading, refreshing, error } = useCachedResource('products', loadProducts);
     const { data: categoryData } = useCachedResource('categories', loadCategories);
-    const products = useMemo(() => productData || [], [productData]);
+    // Perfumes only: Fashion & Accessories pieces have their own page
+    const products = useMemo(() => (productData || []).filter((p) => !isFashion(p)), [productData]);
     const categories = categoryData || PRODUCT_CATEGORIES;
 
     const [isModalOpen, setIsModalOpen] = useState(false);

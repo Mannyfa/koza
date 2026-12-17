@@ -8,7 +8,7 @@ import { formatOrderDate, getImageUrl } from '../utils/helpers';
 
 const EMPTY = {
     totalRevenue: 0, totalOrders: 0, averageOrderValue: 0, chartData: [],
-    statusCounts: {}, topProducts: [], lowStock: [], lowStockThreshold: 3, categoryRevenue: [], refundsDue: [],
+    statusCounts: {}, topProducts: [], lowStock: [], lowStockThreshold: 3, categoryRevenue: [], refundsDue: [], fashion: null,
 };
 const loadAnalytics = async () => ({ ...EMPTY, ...(await api('/analytics')) });
 
@@ -70,6 +70,30 @@ const AnalyticsPage = ({ setPage }) => {
                 <StatCard label="Open Orders" value={openOrders} tone={openOrders ? 'text-amber-600' : 'text-slate-900'} hint="Processing + shipped" />
             </div>
 
+            {/* Opevicky Fashion & Accessories */}
+            {data.fashion && (
+                <div className="bg-white p-5 sm:p-6 rounded-xl shadow-sm border border-gray-100" role="region" aria-label="Fashion and Accessories">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4">
+                        <div>
+                            <h3 className="font-bold text-gray-700">
+                                Fashion & Accessories
+                                <span className={`ml-2 align-middle px-2 py-0.5 rounded-full text-xs font-bold ${data.fashion.launched ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                                    {data.fashion.launched ? 'Live' : 'Coming soon'}
+                                </span>
+                            </h3>
+                            <p className="text-xs text-gray-400 mt-1">One-of-a-kind pieces. Cancelled orders excluded.</p>
+                        </div>
+                        {setPage && <button onClick={() => setPage('fashion')} className="text-sm font-medium text-blue-600 hover:text-blue-800 self-start">Manage →</button>}
+                    </div>
+                    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div><dt className="text-xs text-gray-500 uppercase tracking-wider">Revenue</dt><dd className="text-xl font-black text-green-600">₦{Number(data.fashion.revenue || 0).toLocaleString()}</dd></div>
+                        <div><dt className="text-xs text-gray-500 uppercase tracking-wider">Sold online</dt><dd className="text-xl font-black text-slate-900">{data.fashion.soldThroughOrders}</dd></div>
+                        <div><dt className="text-xs text-gray-500 uppercase tracking-wider">For sale</dt><dd className="text-xl font-black text-slate-900">{data.fashion.available}</dd></div>
+                        <div><dt className="text-xs text-gray-500 uppercase tracking-wider">Being paid for</dt><dd className="text-xl font-black text-amber-600">{data.fashion.onHold}</dd></div>
+                    </dl>
+                </div>
+            )}
+
             {/* Cancelled orders that still have to be refunded on Paystack */}
             {data.refundsDue.length > 0 && (
                 <div className="bg-amber-50 p-5 sm:p-6 rounded-xl shadow-sm border border-amber-200" role="region" aria-label="Refunds to make">
@@ -91,7 +115,7 @@ const AnalyticsPage = ({ setPage }) => {
                             <li key={r.id} className="py-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
                                 <span className="font-medium text-slate-800">#{r.orderNumber} · {r.customerName}</span>
                                 <span className="text-slate-600">
-                                    {r.cancelledBy === 'customer' ? 'Cancelled by customer' : 'Cancelled by admin'}
+                                    {r.cancelledBy === 'customer' ? 'Cancelled by customer' : r.cancelledBy === 'system' ? 'Item already sold' : 'Cancelled by admin'}
                                     {r.cancelledAt ? `, ${formatOrderDate(r.cancelledAt)}` : ''} · <strong className="text-slate-900">₦{Number(r.total).toLocaleString()}</strong>
                                 </span>
                             </li>

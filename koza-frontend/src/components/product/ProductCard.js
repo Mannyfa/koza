@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { EASE, itemVariant } from '../../animations/variants';
 import { PLACEHOLDER_IMAGE } from '../../config/constants';
+import { isFashion } from '../../config/fashion';
 import { formatPrice, getEffectivePrice, getImageUrl, isOutOfStock } from '../../utils/formatters';
 import { HeartIcon } from '../icons';
 import OutOfStockBadge from './OutOfStockBadge';
@@ -10,6 +11,7 @@ import OutOfStockBadge from './OutOfStockBadge';
 const ProductCard = ({ product, onProductClick, onToggleWishlist, isWishlisted }) => {
     const hasDiscount = product.discountPercentage > 0;
     const soldOut = isOutOfStock(product);
+    const fashion = isFashion(product);
 
     return (
         <motion.div variants={itemVariant} onClick={() => onProductClick(product)} className="group cursor-pointer flex flex-col">
@@ -21,7 +23,12 @@ const ProductCard = ({ product, onProductClick, onToggleWishlist, isWishlisted }
                     onError={(e) => { e.target.onerror = null; e.target.src = PLACEHOLDER_IMAGE; }}
                 />
 
-                {soldOut && <OutOfStockBadge />}
+                {soldOut && (fashion
+                    ? <div className="absolute inset-0 flex items-center justify-center"><span className="bg-[#111] text-white text-[10px] font-bold uppercase tracking-[0.3em] px-4 py-2">Sold</span></div>
+                    : <OutOfStockBadge />)}
+                {fashion && !soldOut && product.isOnHold && (
+                    <div className="absolute bottom-4 left-4 bg-[#D4AF37] text-[#111] text-[9px] font-bold uppercase tracking-[0.2em] px-2 py-1">Being bought now</div>
+                )}
 
                 {hasDiscount && !soldOut && (
                     <div className="absolute top-4 left-4 border border-[#111] dark:border-white text-[#111] dark:text-white text-[10px] uppercase tracking-widest px-2 py-1 bg-white/50 dark:bg-black/50 backdrop-blur-md">
@@ -42,11 +49,15 @@ const ProductCard = ({ product, onProductClick, onToggleWishlist, isWishlisted }
 
             <div className="flex flex-col flex-grow">
                 <div className="flex justify-between items-end mb-2">
-                    <p className="text-[10px] text-gray-500 tracking-[0.2em] uppercase">
-                        {product.bottleSize ? `Size: ${product.bottleSize}` : 'Standard Size'}
+                    <p className="text-[10px] text-gray-500 tracking-[0.2em] uppercase truncate">
+                        {fashion
+                            ? [product.size && `Size ${product.size}`, product.condition].filter(Boolean).join(' · ') || product.category
+                            : product.bottleSize ? `Size: ${product.bottleSize}` : 'Standard Size'}
                     </p>
                     {soldOut ? (
-                        <span className="text-[9px] tracking-[0.2em] uppercase font-bold text-red-500">Sold Out</span>
+                        <span className="text-[9px] tracking-[0.2em] uppercase font-bold text-red-500 shrink-0 ml-2">{fashion ? 'Sold' : 'Sold Out'}</span>
+                    ) : fashion ? (
+                        <span className="text-[9px] tracking-[0.2em] uppercase font-bold text-gray-400 shrink-0 ml-2">One of a kind</span>
                     ) : product.stockAmount !== undefined && (
                         <span className="text-[9px] tracking-[0.2em] uppercase font-bold text-gray-400">{product.stockAmount} Available</span>
                     )}

@@ -13,3 +13,5 @@ export { default as WishlistPage } from './WishlistPage';
 export { default as ContactPage } from './ContactPage';
 export { default as TrackOrderPage } from './TrackOrderPage';
 export { default as PolicyPage } from './PolicyPage';
+export { default as FashionPage } from './FashionPage';
+export { default as SizeGuidePage } from './SizeGuidePage';

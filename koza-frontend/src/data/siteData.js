@@ -7,6 +7,7 @@ import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/constants';
 export const navLinks = [
     { name: 'Home', page: 'home' },
     { name: 'Shop', page: 'shop' },
+    { name: 'Fashion', page: 'fashion', fashion: true }, // Opevicky Fashion & Accessories
     { name: 'Learn', page: 'learn' },
     { name: 'About', page: 'about' },
     { name: 'Contact', page: 'contact' },

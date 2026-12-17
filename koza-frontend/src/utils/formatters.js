@@ -51,6 +51,6 @@ export const inStockFirst = (products) => [...products].sort(byStock);
  */
 export const productSlug = (product) => {
     const id = String(product._id || product.id || '');
-    const base = slugify(`${product.name || ''} ${product.bottleSize || ''}`);
+    const base = slugify(`${product.name || ''} ${product.bottleSize || product.size || ''}`);
     return id ? `${base}-${id.slice(-6).toLowerCase()}` : base;
 };

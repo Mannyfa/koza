@@ -10,6 +10,8 @@ const footerColumns = [
         links: [
             { label: 'All Perfumes', page: 'shop' },
             { label: 'New Arrivals', page: 'shop' },
+            { label: 'Fashion & Accessories', page: 'fashion' },
+            { label: 'Size Guide', page: 'size-guide' },
         ],
     },
     {
@@ -26,6 +28,7 @@ const footerColumns = [
         links: [
             { label: policies.delivery.navLabel, page: policies.delivery.page },
             { label: policies.business.navLabel, page: policies.business.page },
+            { label: policies.fashion.navLabel, page: policies.fashion.page },
         ],
     },
 ];

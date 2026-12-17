@@ -2,15 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
 import { ThemeProvider } from './context/ThemeContext';
+import { AnnouncementBar } from './components/fashion/FashionAnnouncement';
 import InstallPrompt from './components/common/InstallPrompt';
 import Notification from './components/common/Notification';
 import Header from './components/layout/Header';
 import MobileMenu from './components/layout/MobileMenu';
 import Footer from './components/layout/Footer';
 import {
-    AboutPage, AuthPage, CartPage, CheckoutPage, ContactPage, HomePage, LearnPage, OrderConfirmationPage, PolicyPage,
-    OrdersPage, ProductDetailPage, SearchPage, ShopPage, TrackOrderPage, WishlistPage,
+    AboutPage, AuthPage, CartPage, CheckoutPage, ContactPage, FashionPage, HomePage, LearnPage, OrderConfirmationPage, PolicyPage,
+    OrdersPage, ProductDetailPage, SearchPage, ShopPage, SizeGuidePage, TrackOrderPage, WishlistPage,
 } from './pages';
+import { isFashion, isFashionPage, isFashionPreview, startFashionPreviewFromUrl } from './config/fashion';
 
 import useAuth from './hooks/useAuth';
 import useCart from './hooks/useCart';
@@ -25,6 +27,12 @@ const initialSearchQuery = () =>
     window.location.pathname === '/search' ? new URLSearchParams(window.location.search).get('q') || '' : '';
 
 export default function App() {
+    // /fashion?preview=1 (the admin panel's preview link): read once, before any data loads
+    const [fashionPreview] = useState(() => {
+        startFashionPreviewFromUrl();
+        return isFashionPreview();
+    });
+
     // --- Data ---
     const [allProducts, setAllProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -36,6 +44,8 @@ export default function App() {
     const [lastOrder, setLastOrder] = useState(null);
     const [pendingPayment, setPendingPayment] = useState(null); // paid, but the order could not be confirmed
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    // Opevicky Fashion & Accessories: null while checking, then true (open) or false ("coming soon")
+    const [fashionLaunched, setFashionLaunched] = useState(null);
 
     // --- App state hooks ---
     const { currentPage, selectedProduct, setSelectedProduct, navigate } = useRouter(allProducts, liveFetchDone);
@@ -67,6 +77,15 @@ export default function App() {
         return () => { cancelled = true; };
     }, []);
 
+    useEffect(() => {
+        let cancelled = false;
+        api.fetchSiteSettings().then((settings) => { if (!cancelled) setFashionLaunched(settings.fashionLaunched); });
+        return () => { cancelled = true; };
+    }, []);
+
+    // Perfume pages (home, shop) never show fashion pieces; those live under /fashion
+    const scentProducts = useMemo(() => allProducts.filter((p) => !isFashion(p)), [allProducts]);
+
     // Keep saved bag prices/stock in line with the live catalogue (never the snapshot,
     // which may be out of date)
     useEffect(() => {
@@ -86,8 +105,8 @@ export default function App() {
 
     // Page title, description, canonical link and share tags
     useEffect(() => {
-        applyPageMeta({ page: currentPage, product: selectedProduct, searchQuery });
-    }, [currentPage, selectedProduct, searchQuery]);
+        applyPageMeta({ page: currentPage, product: selectedProduct, searchQuery, fashionComingSoon: fashionLaunched === false && !fashionPreview });
+    }, [currentPage, selectedProduct, searchQuery, fashionLaunched, fashionPreview]);
 
     useEffect(() => {
         if (!currentUser) {
@@ -122,8 +141,8 @@ export default function App() {
     };
 
     const handleAddToCart = (product, quantity) => {
-        addToCart(product, quantity);
-        showNotification('Item Reserved');
+        addToCart(product, isFashion(product) ? 1 : quantity);
+        showNotification(isFashion(product) ? 'Added to your bag' : 'Item Reserved');
     };
 
     const handleToggleWishlist = async (id) => {
@@ -191,18 +210,28 @@ export default function App() {
     // --- Routing ---
     const renderPage = () => {
         const productListProps = {
-            allProducts, loading, error, currentUser,
+            allProducts: scentProducts, loading, error, currentUser,
             onProductClick: handleProductClick,
             onNavigate: navigate,
             onToggleWishlist: handleToggleWishlist,
         };
 
         if (currentPage === 'product' && selectedProduct) {
+            const fashionItem = isFashion(selectedProduct);
+            if (fashionItem && fashionLaunched === false && !fashionPreview) {
+                return <FashionPage page="fashion" isOpen={false} allProducts={[]} onNavigate={navigate} />;
+            }
+            const backTo = fashionItem
+                ? (selectedProduct.department ? `fashion/${String(selectedProduct.department).toLowerCase()}` : 'fashion')
+                : 'shop';
             return (
                 <ProductDetailPage
                     product={selectedProduct}
                     onAddToCart={handleAddToCart}
-                    onBack={() => navigate('shop')}
+                    onNavigate={navigate}
+                    inCart={cart.some((item) => item.id === selectedProduct.id)}
+                    canBuy={!fashionItem || fashionLaunched === true}
+                    onBack={() => navigate(backTo)}
                     onToggleWishlist={handleToggleWishlist}
                     isWishlisted={currentUser?.wishlist?.includes(selectedProduct.id)}
                     orders={orders}
@@ -211,11 +240,29 @@ export default function App() {
             );
         }
 
+        if (isFashionPage(currentPage)) {
+            return (
+                <FashionPage
+                    page={currentPage}
+                    isOpen={fashionPreview || fashionLaunched !== false}
+                    isPreview={fashionPreview && fashionLaunched !== true}
+                    allProducts={allProducts}
+                    loading={loading || (fashionLaunched === null && !fashionPreview)}
+                    currentUser={currentUser}
+                    onNavigate={navigate}
+                    onProductClick={handleProductClick}
+                    onToggleWishlist={handleToggleWishlist}
+                />
+            );
+        }
+
         switch (currentPage) {
             case 'learn': return <LearnPage currentUser={currentUser} />;
             case 'about': return <AboutPage />;
             case 'policies':
-            case 'delivery': return <PolicyPage page={currentPage} onNavigate={navigate} />;
+            case 'delivery':
+            case 'fashion-policy': return <PolicyPage page={currentPage} onNavigate={navigate} />;
+            case 'size-guide': return <SizeGuidePage onNavigate={navigate} />;
             case 'shop': return <ShopPage {...productListProps} />;
             case 'search':
                 return <SearchPage searchResults={searchResults} query={searchQuery} onSearch={handleSearch} loading={loading} currentUser={currentUser} onProductClick={handleProductClick} onToggleWishlist={handleToggleWishlist} />;
@@ -233,7 +280,7 @@ export default function App() {
             case 'auth': return <AuthPage onLogin={login} onNavigate={navigate} />;
             case 'home':
             default:
-                return <HomePage {...productListProps} />;
+                return <HomePage {...productListProps} fashionLaunched={fashionLaunched === true} />;
         }
     };
 
@@ -241,8 +288,11 @@ export default function App() {
         <ThemeProvider>
             <div className="bg-[#FAFAFA] dark:bg-[#0A0A0A] font-sans text-[#111] dark:text-white min-h-screen flex flex-col selection:bg-[#111] selection:text-white dark:selection:bg-white dark:selection:text-[#111]">
                 <Notification message={notification.message} show={notification.show} />
-                <Header setMobileMenuOpen={setMobileMenuOpen} onNavigate={navigate} cartCount={cartCount} onSearch={handleSearch} products={allProducts} onProductClick={handleProductClick} currentUser={currentUser} onLogout={handleLogout} />
-                <MobileMenu mobileMenuOpen={mobileMenuOpen} setMobileMenuOpen={setMobileMenuOpen} onNavigate={navigate} />
+                <Header
+                    announcement={fashionLaunched !== null && <AnnouncementBar launched={fashionLaunched} onNavigate={navigate} currentPage={currentPage} />}
+                    fashionLaunched={fashionLaunched === true}
+                    setMobileMenuOpen={setMobileMenuOpen} onNavigate={navigate} cartCount={cartCount} onSearch={handleSearch} products={allProducts} onProductClick={handleProductClick} currentUser={currentUser} onLogout={handleLogout} />
+                <MobileMenu mobileMenuOpen={mobileMenuOpen} setMobileMenuOpen={setMobileMenuOpen} onNavigate={navigate} fashionLaunched={fashionLaunched === true} />
                 <main className="flex-grow">
                     <AnimatePresence mode="wait">
                         <React.Fragment key={currentPage + (selectedProduct ? selectedProduct.id : '')}>

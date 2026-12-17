@@ -3,7 +3,8 @@ import { motion } from 'framer-motion';
 import { pageMotionProps } from '../animations/variants';
 import CenteredCard from '../components/common/CenteredCard';
 import PageHeader from '../components/common/PageHeader';
-import { validateCart } from '../services/api';
+import { getHoldToken } from '../config/fashion';
+import { releaseHold, validateCart } from '../services/api';
 import { openPaystackPopup } from '../services/paystack';
 import { btnPrimary, card, inputUnderline, pageShell } from '../styles/classNames';
 import { formatPrice, getCartSubtotal, getEffectivePrice, getImageUrl } from '../utils/formatters';
@@ -39,8 +40,10 @@ const CheckoutPage = ({ cart, onPaymentSuccess, currentUser, onNavigate }) => {
     const handlePayment = async () => {
         setIsPaying(true);
         try {
-            // Confirm stock and prices with the server before the customer is charged
-            const { total } = await validateCart(cart.map((item) => ({ id: item.id, quantity: item.quantity })));
+            // Confirm stock and prices with the server before the customer is charged.
+            // One-of-a-kind fashion pieces are also held for this shopper while they pay.
+            const holdToken = getHoldToken();
+            const { total, heldUntil } = await validateCart(cart.map((item) => ({ id: item.id, quantity: item.quantity })), holdToken);
 
             await openPaystackPopup({
                 email: customerInfo.email,
@@ -54,7 +57,10 @@ const CheckoutPage = ({ cart, onPaymentSuccess, currentUser, onNavigate }) => {
                     customer: customerInfo,
                     cart: cart.map((item) => ({ id: item.id, quantity: item.quantity, name: item.name })),
                 },
-                onClose: () => setIsPaying(false),
+                onClose: () => {
+                    setIsPaying(false);
+                    if (heldUntil) releaseHold(holdToken); // let other shoppers have the pieces again
+                },
                 onSuccess: (reference) => onPaymentSuccess(reference, customerInfo),
             });
         } catch (error) {

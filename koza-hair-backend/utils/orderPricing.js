@@ -3,6 +3,7 @@
 // from the database and checked against what Paystack says was paid.
 
 const axios = require('axios');
+const { HOLD_MINUTES, SECTION_NAME, isFashion } = require('./fashion');
 
 class OrderError extends Error {
     constructor(message, status = 400) {
@@ -21,13 +22,22 @@ const isOutOfStock = (product) => product.isOutOfStock === true || product.stock
 
 const cartItemId = (item) => String(item.id || item._id || item.product || '');
 
+/** True while another shopper's payment window is open for this one-of-a-kind item. */
+const heldByAnother = (product, holdToken, now = new Date()) =>
+    Boolean(product.heldUntil) && new Date(product.heldUntil) > now && product.holdToken !== holdToken;
+
 /**
  * Rebuilds the cart from the database.
  * @param {Array} clientCart  items from the browser ({ id, quantity, ... })
  * @param {Function} findProductsByIds  async (ids) => product documents
+ * @param {object} [options]
+ * @param {boolean} [options.fashionLaunched]  false while the fashion section is "coming soon"
+ * @param {string} [options.holdToken]  this shopper's id, so their own hold doesn't block them
+ * @param {boolean} [options.afterPayment]  skip fashion stock and hold checks: the caller claims
+ *        those items atomically, because only the first payment can have them
  * @returns {{ cart: Array, total: number }} total in Naira
  */
-const buildOrderCart = async (clientCart, findProductsByIds) => {
+const buildOrderCart = async (clientCart, findProductsByIds, { fashionLaunched = true, holdToken = '', afterPayment = false } = {}) => {
     if (!Array.isArray(clientCart) || clientCart.length === 0) {
         throw new OrderError('Your cart is empty.');
     }
@@ -50,6 +60,23 @@ const buildOrderCart = async (clientCart, findProductsByIds) => {
         const product = byId.get(id);
         if (!product || product.isActive === false) {
             throw new OrderError('An item in your cart is no longer available.');
+        }
+        if (isFashion(product)) {
+            if (!fashionLaunched) {
+                throw new OrderError(`${SECTION_NAME} is coming soon. ${product.name} can't be bought yet.`, 409);
+            }
+            if (quantity > 1) {
+                throw new OrderError(`${product.name} is one of a kind, so you can only buy one.`);
+            }
+            if (!afterPayment) {
+                if (isOutOfStock(product)) {
+                    throw new OrderError(`Sorry, ${product.name} has just been sold. Please remove it from your bag.`, 409);
+                }
+                if (heldByAnother(product, holdToken)) {
+                    throw new OrderError(`Someone is paying for ${product.name} right now. If they don't finish, it will be available again within ${HOLD_MINUTES} minutes.`, 409);
+                }
+            }
+            return fashionLine(id, product);
         }
         if (isOutOfStock(product)) {
             throw new OrderError(`${product.name} is out of stock.`);
@@ -74,6 +101,25 @@ const buildOrderCart = async (clientCart, findProductsByIds) => {
     const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
     return { cart, total };
 };
+
+/** Order line for a one-of-a-kind fashion piece. `bottleSize` carries the size so receipts show it. */
+function fashionLine(id, product) {
+    return {
+        id,
+        product: id,
+        store: 'fashion',
+        name: product.name,
+        price: effectivePrice(product),
+        originalPrice: product.price,
+        discountPercentage: Number(product.discountPercentage) || 0,
+        quantity: 1,
+        image: product.image || (product.images && product.images[0]) || '',
+        images: product.images || [],
+        size: product.size || '',
+        condition: product.condition || '',
+        bottleSize: product.size ? `Size ${product.size}` : '',
+    };
+}
 
 /** Same rounding the storefront uses when it opens the Paystack popup. */
 const toKobo = (naira) => Math.round(naira * 100);
@@ -182,6 +228,6 @@ const checkPaystackKey = async (secretKey, httpGet = axios.get) => {
 };
 
 module.exports = {
-    OrderError, buildOrderCart, effectivePrice, isOutOfStock, toKobo,
+    OrderError, buildOrderCart, effectivePrice, isOutOfStock, heldByAnother, toKobo,
     cleanSecretKey, paystackKeyMode, verifyPaystackTransaction, checkPaystackKey,
 };

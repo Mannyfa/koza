@@ -1,5 +1,5 @@
 {
-  "_comment": "Wording for the Business Policy (/policies) and Delivery Information (/delivery) pages. Used by the website and by scripts/prerender.js. In each section, a string is a paragraph, a list of strings is a bulleted list, and { label, text } is a paragraph with a bold label.",
+  "_comment": "Wording for the Business Policy (/policies), Delivery Information (/delivery) and Fashion & Accessories Policy (/fashion-policy) pages. Used by the website and by scripts/prerender.js. In each section, a string is a paragraph, a list of strings is a bulleted list, and { label, text } is a paragraph with a bold label.",
   "business": {
     "page": "policies",
     "path": "/policies",
@@ -174,5 +174,95 @@
       }
     ],
     "closing": "Thank you for shopping with Opevicky Scents."
+  },
+  "fashion": {
+    "page": "fashion-policy",
+    "path": "/fashion-policy",
+    "navLabel": "Fashion & Accessories Policy",
+    "title": "Fashion & Accessories Policy",
+    "metaTitle": "Fashion & Accessories Policy",
+    "description": "How Opevicky Fashion & Accessories describes, grades, measures and delivers one-of-a-kind thrifted clothing and jewellery, and what to do if an item is not as described.",
+    "intro": [
+      "Opevicky Fashion & Accessories offers hand-picked thrifted clothing for women and men, plus jewellery. Every piece is one of a kind, so please read this policy before you buy."
+    ],
+    "sections": [
+      {
+        "id": "one-of-a-kind",
+        "heading": "One-of-a-Kind Pieces",
+        "blocks": [
+          [
+            "There is only one of each item. Once it has been paid for, it is marked as sold and cannot be bought again.",
+            "Adding an item to your bag does not reserve it. When you start paying, the item is held for you for 15 minutes.",
+            "If another customer completes payment for the same item moments before you, your order is cancelled automatically and you receive a full refund. Refunds take 1 to 2 weeks."
+          ]
+        ]
+      },
+      {
+        "id": "condition",
+        "heading": "Condition & Flaws",
+        "blocks": [
+          "Every item is pre-owned unless it is listed as \"New with tags\". We grade each piece honestly:",
+          [
+            "New with tags: never worn, with the original tags still attached.",
+            "Like new: worn once or twice, with no signs of wear.",
+            "Very good: lightly worn and well cared for, with no flaws worth noting.",
+            "Good: visible wear or small flaws, all described and photographed."
+          ],
+          "Any flaw we find is listed on the item page and shown in the photos. Please look at every photo before buying."
+        ]
+      },
+      {
+        "id": "fit",
+        "heading": "Sizes & Measurements",
+        "blocks": [
+          [
+            "Sizes on labels vary between brands and countries, so each item is measured by hand, laid flat, in inches.",
+            "Please compare the measurements with clothes you own that fit you well. Our Size Guide explains how we measure.",
+            "We cannot accept returns because an item does not fit, so please check the measurements carefully."
+          ]
+        ]
+      },
+      {
+        "id": "returns",
+        "heading": "Returns & Exchanges",
+        "blocks": [
+          [
+            "All fashion and jewellery sales are final, except where an item is not as described.",
+            "An item is not as described if it has a flaw we did not mention or photograph, or if its measurements are clearly different from the listing.",
+            "If this happens, contact us within 48 hours of delivery with photos of the item. Once we confirm the problem, we will offer an exchange or a full refund, and arrange collection of the item.",
+            "Items must be returned unworn, unwashed and in the condition they arrived in.",
+            "For hygiene reasons, earrings cannot be returned unless they are faulty or not as described."
+          ]
+        ]
+      },
+      {
+        "id": "cancellations",
+        "heading": "Cancellations & Refunds",
+        "blocks": [
+          [
+            "You can cancel an order online until it is dispatched, from My Orders or Track Your Order.",
+            "Refunds are paid back to the card or account you paid with and take 1 to 2 weeks after cancellation."
+          ]
+        ]
+      },
+      {
+        "id": "care",
+        "heading": "Care & Cleaning",
+        "blocks": [
+          [
+            "Every piece is checked before it is listed. We recommend washing or dry cleaning clothing before you wear it, following the care label.",
+            "Jewellery is cleaned before dispatch. Plated jewellery should be kept away from water, perfume and lotions to keep its finish."
+          ]
+        ]
+      },
+      {
+        "id": "delivery",
+        "heading": "Delivery",
+        "blocks": [
+          "Fashion and jewellery orders are delivered in the same way as all Opevicky orders. Please see our Delivery Information for timelines and charges."
+        ]
+      }
+    ],
+    "closing": "Thank you for shopping Opevicky Fashion & Accessories."
   }
 }

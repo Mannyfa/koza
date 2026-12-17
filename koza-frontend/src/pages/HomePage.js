@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { EASE, pageMotionProps } from '../animations/variants';
+import { FashionHomeBanner } from '../components/fashion/FashionAnnouncement';
 import HeroCarousel from '../components/home/HeroCarousel';
 import { icons } from '../components/icons';
 import ProductGrid from '../components/product/ProductGrid';
@@ -10,9 +11,12 @@ import { btnOutlineLight } from '../styles/classNames';
 
 const FEATURED_COUNT = 4;
 
-const HomePage = ({ allProducts, onProductClick, onNavigate, loading, error, onToggleWishlist, currentUser }) => (
+const HomePage = ({ allProducts, onProductClick, onNavigate, loading, error, onToggleWishlist, currentUser, fashionLaunched = false }) => (
     <motion.div {...pageMotionProps} className="bg-[#FAFAFA] dark:bg-[#0A0A0A]">
         <HeroCarousel onNavigate={onNavigate} />
+
+        {/* Announcing Opevicky Fashion & Accessories */}
+        <FashionHomeBanner launched={fashionLaunched} onNavigate={onNavigate} />
 
         {/* Featured products */}
         <div className="py-32 px-6 lg:px-12 max-w-screen-2xl mx-auto">

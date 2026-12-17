@@ -16,6 +16,12 @@ const PAGE_META = {
     contact: { title: `Contact Us | ${SITE_NAME}`, description: 'Questions about a fragrance, an order or our training? Message Opevicky Scents on WhatsApp, email or our contact form.', path: '/contact' },
     policies: { title: `${policies.business.metaTitle} | ${SITE_NAME}`, description: policies.business.description, path: policies.business.path },
     delivery: { title: `${policies.delivery.metaTitle} | ${SITE_NAME}`, description: policies.delivery.description, path: policies.delivery.path },
+    fashion: { title: `Opevicky Fashion & Accessories | Thrifted Fashion & Jewellery in Nigeria`, description: 'Hand-picked thrifted fashion for women and men, plus jewellery. One-of-a-kind pieces, honestly graded and measured, from Opevicky.', path: '/fashion' },
+    'fashion/women': { title: `Women’s Thrifted Fashion | Opevicky Fashion & Accessories`, description: 'One-of-a-kind thrifted dresses, tops, skirts, denim, jackets, shoes and bags for women, honestly graded and measured.', path: '/fashion/women' },
+    'fashion/men': { title: `Men’s Thrifted Fashion | Opevicky Fashion & Accessories`, description: 'One-of-a-kind thrifted shirts, trousers, denim, jackets and shoes for men, honestly graded and measured.', path: '/fashion/men' },
+    'fashion/jewellery': { title: `Pre-loved Jewellery | Opevicky Fashion & Accessories`, description: 'One-of-a-kind necklaces, earrings, bracelets, rings and watches, cleaned and checked before dispatch.', path: '/fashion/jewellery' },
+    'size-guide': { title: `Size Guide | Opevicky Fashion & Accessories`, description: 'How Opevicky measures and grades every thrifted piece, with women’s, men’s and shoe size conversions.', path: '/size-guide' },
+    'fashion-policy': { title: `${policies.fashion.metaTitle} | ${SITE_NAME}`, description: policies.fashion.description, path: policies.fashion.path },
     track: { title: `Track Your Order | ${SITE_NAME}`, description: 'Check the status of your Opevicky Scents order with your email and order number. No account needed.', path: '/track' },
 };
 
@@ -45,7 +51,7 @@ const setMeta = (key, value, by = 'name') =>
 /** Meta for a product page. */
 export const productMeta = (product) => {
     const price = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(getEffectivePrice(product));
-    const bits = [product.category, product.bottleSize].map((v) => String(v || '').trim()).filter(Boolean).join(', ');
+    const bits = [product.category, product.bottleSize || (product.size && `Size ${product.size}`), product.condition].map((v) => String(v || '').trim()).filter(Boolean).join(', ');
     return {
         title: `${product.name.trim()}${bits ? ` (${bits})` : ''} | ${SITE_NAME}`,
         description: truncate(`${product.name.trim()} for ${price}${isOutOfStock(product) ? ' (currently out of stock)' : ''}. ${product.description || DEFAULT_DESCRIPTION}`),
@@ -55,9 +61,15 @@ export const productMeta = (product) => {
 };
 
 /** Applies title/description/canonical/share tags for the current page. */
-export const applyPageMeta = ({ page, product, searchQuery }) => {
+export const applyPageMeta = ({ page, product, searchQuery, fashionComingSoon = false }) => {
     let meta;
-    if (page === 'product' && product) meta = productMeta(product);
+    if (fashionComingSoon && (page === 'fashion' || String(page).startsWith('fashion/'))) {
+        meta = {
+            title: 'Opevicky Fashion & Accessories | Coming Soon',
+            description: 'Coming soon from Opevicky: hand-picked thrifted fashion for women and men, plus jewellery. Every piece one of a kind.',
+            path: '/fashion',
+        };
+    } else if (page === 'product' && product) meta = productMeta(product);
     else if (page === 'search') meta = { title: `Search${searchQuery ? `: ${searchQuery}` : ''} | ${SITE_NAME}`, description: DEFAULT_DESCRIPTION, path: '/search' };
     else meta = PAGE_META[page] || { ...PAGE_META.home, path: `/${page}` };
 

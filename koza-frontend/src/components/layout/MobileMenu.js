@@ -4,13 +4,13 @@ import { EASE } from '../../animations/variants';
 import { navLinks } from '../../data/siteData';
 import { XIcon } from '../icons';
 
-const MobileMenu = ({ mobileMenuOpen, setMobileMenuOpen, onNavigate }) => {
+const MobileMenu = ({ mobileMenuOpen, setMobileMenuOpen, onNavigate, fashionLaunched = false }) => {
     const close = () => setMobileMenuOpen(false);
 
     return (
         <AnimatePresence>
             {mobileMenuOpen && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 md:hidden flex">
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 min-[1340px]:hidden flex">
                     <div className="fixed inset-0 bg-[#111]/60 backdrop-blur-sm" onClick={close}></div>
                     <motion.div
                         initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: 0.5, ease: EASE }}
@@ -32,6 +32,7 @@ const MobileMenu = ({ mobileMenuOpen, setMobileMenuOpen, onNavigate }) => {
                                         className="w-full text-left block text-sm tracking-[0.2em] uppercase font-medium text-[#111] dark:text-gray-300 hover:text-gray-500 transition-colors"
                                     >
                                         {link.name}
+                                        {link.fashion && <span className="ml-3 align-middle text-[9px] font-bold tracking-wider bg-[#D4AF37] text-[#111] px-1.5 py-0.5">{fashionLaunched ? 'New' : 'Soon'}</span>}
                                     </button>
                                 ))}
                             </nav>

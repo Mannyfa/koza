@@ -20,8 +20,8 @@ export const searchProducts = (products, query, limit = Infinity) => {
     const scored = [];
     for (const product of products) {
         const name = normalise(product.name);
-        const category = normalise(product.category);
-        const size = normalise(product.bottleSize);
+        const category = normalise([product.category, product.department, product.brand, product.colour].filter(Boolean).join(' '));
+        const size = normalise(product.bottleSize || product.size);
         const description = normalise(product.description);
 
         let score = 0;

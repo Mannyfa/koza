@@ -1,4 +1,5 @@
 import { API_URL, STORAGE_KEYS } from '../config/constants';
+import { isFashionPreview } from '../config/fashion';
 import { inStockFirst } from '../utils/formatters';
 import { getItem } from '../utils/storage';
 
@@ -54,7 +55,8 @@ export const fetchProducts = async ({ attempts = 4, timeoutMs = 45000 } = {}) =>
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-            const response = await fetch(`${API_URL}/products`, { signal: controller.signal });
+            // Fashion items are only sent once that section has launched, or in the admin's preview
+            const response = await fetch(`${API_URL}/products${isFashionPreview() ? '?preview=1' : ''}`, { signal: controller.signal });
             if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
             const data = await response.json();
             return normaliseProducts(data.data.products);
@@ -81,6 +83,16 @@ export const fetchProductSnapshot = async () => {
         return Array.isArray(data.products) ? normaliseProducts(data.products) : [];
     } catch {
         return [];
+    }
+};
+
+/** { fashionLaunched }: whether Opevicky Fashion & Accessories is open or still "coming soon". */
+export const fetchSiteSettings = async () => {
+    try {
+        const data = await request('/site-settings');
+        return { fashionLaunched: data.fashionLaunched === true };
+    } catch {
+        return { fashionLaunched: false };
     }
 };
 
@@ -114,9 +126,16 @@ export const fetchMyOrders = async () => {
 export const verifyPayment = (reference, cart, customer) =>
     request('/payments/verify', { method: 'POST', body: { reference, cart, customer }, auth: true });
 
-/** Asks the server to price the cart and confirm every item is in stock, before paying. */
-export const validateCart = (cart) =>
-    request('/orders/validate-cart', { method: 'POST', body: { cart } });
+/**
+ * Asks the server to price the cart and confirm every item is in stock, before paying.
+ * One-of-a-kind fashion pieces are also held for this shopper (`holdToken`) for 15 minutes.
+ */
+export const validateCart = (cart, holdToken) =>
+    request('/orders/validate-cart', { method: 'POST', body: { cart, holdToken } });
+
+/** The payment window was closed without paying: let other shoppers have the held pieces. */
+export const releaseHold = (holdToken) =>
+    request('/orders/release-hold', { method: 'POST', body: { holdToken } }).catch(() => {});
 
 // --- Training courses ("Learn with Opevicky") ---
 /** The fee the server will charge (in Naira) for a course and class format. */
