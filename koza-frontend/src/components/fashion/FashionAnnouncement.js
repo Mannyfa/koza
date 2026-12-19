@@ -9,12 +9,13 @@ import { XIcon } from '../icons';
  * "Coming soon" until launch, then "Now open". Closing it hides it on this device until the
  * section's state changes (so the launch is announced again).
  */
-export const AnnouncementBar = ({ launched, onNavigate, currentPage }) => {
+export const AnnouncementBar = ({ launched, onNavigate, currentPage, onDismiss }) => {
     const [hidden, setHidden] = useState(() => isBannerDismissed(launched));
     if (hidden || currentPage === 'fashion' || String(currentPage).startsWith('fashion/')) return null;
 
     const close = () => {
         dismissBanner(launched);
+        if (onDismiss) onDismiss();
         setHidden(true);
     };
 

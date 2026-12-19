@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
 import { ThemeProvider } from './context/ThemeContext';
-import { AnnouncementBar } from './components/fashion/FashionAnnouncement';
+import SeasonalAnnouncement from './components/seasonal/SeasonalAnnouncement';
+import SnowLayer from './components/seasonal/SnowLayer';
 import InstallPrompt from './components/common/InstallPrompt';
 import Notification from './components/common/Notification';
 import Header from './components/layout/Header';
@@ -13,6 +14,7 @@ import {
     OrdersPage, ProductDetailPage, SearchPage, ShopPage, SizeGuidePage, TrackOrderPage, WishlistPage,
 } from './pages';
 import { isFashion, isFashionPage, isFashionPreview, startFashionPreviewFromUrl } from './config/fashion';
+import { resolveSeason } from './config/season';
 
 import useAuth from './hooks/useAuth';
 import useCart from './hooks/useCart';
@@ -32,6 +34,9 @@ export default function App() {
         startFashionPreviewFromUrl();
         return isFashionPreview();
     });
+
+    // Festive season (null outside it): worked out once so the look does not change mid-visit
+    const [season] = useState(() => resolveSeason());
 
     // --- Data ---
     const [allProducts, setAllProducts] = useState([]);
@@ -280,7 +285,7 @@ export default function App() {
             case 'auth': return <AuthPage onLogin={login} onNavigate={navigate} />;
             case 'home':
             default:
-                return <HomePage {...productListProps} fashionLaunched={fashionLaunched === true} />;
+                return <HomePage {...productListProps} fashionLaunched={fashionLaunched === true} season={season} />;
         }
     };
 
@@ -289,7 +294,8 @@ export default function App() {
             <div className="bg-[#FAFAFA] dark:bg-[#0A0A0A] font-sans text-[#111] dark:text-white min-h-screen flex flex-col selection:bg-[#111] selection:text-white dark:selection:bg-white dark:selection:text-[#111]">
                 <Notification message={notification.message} show={notification.show} />
                 <Header
-                    announcement={fashionLaunched !== null && <AnnouncementBar launched={fashionLaunched} onNavigate={navigate} currentPage={currentPage} />}
+                    announcement={(fashionLaunched !== null || season) && <SeasonalAnnouncement season={season} launched={fashionLaunched} onNavigate={navigate} currentPage={currentPage} />}
+                    season={season}
                     fashionLaunched={fashionLaunched === true}
                     setMobileMenuOpen={setMobileMenuOpen} onNavigate={navigate} cartCount={cartCount} onSearch={handleSearch} products={allProducts} onProductClick={handleProductClick} currentUser={currentUser} onLogout={handleLogout} />
                 <MobileMenu mobileMenuOpen={mobileMenuOpen} setMobileMenuOpen={setMobileMenuOpen} onNavigate={navigate} fashionLaunched={fashionLaunched === true} />
@@ -300,7 +306,8 @@ export default function App() {
                         </React.Fragment>
                     </AnimatePresence>
                 </main>
-                <Footer onNavigate={navigate} />
+                <Footer onNavigate={navigate} season={season} />
+                <SnowLayer season={season} page={currentPage} />
                 <InstallPrompt currentPage={currentPage} />
             </div>
         </ThemeProvider>

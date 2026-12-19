@@ -3,6 +3,7 @@ import policies from '../../data/policies.json';
 import { socialLinks } from '../../data/siteData';
 import { icons } from '../icons';
 import { openInstallPrompt } from '../common/InstallPrompt';
+import { seasonCopy } from '../../config/season';
 
 const footerColumns = [
     {
@@ -34,7 +35,7 @@ const footerColumns = [
 ];
 
 // --- Footer: High End Minimalist ---
-const Footer = ({ onNavigate }) => (
+const Footer = ({ onNavigate, season = null }) => (
     <footer className="bg-[#111] text-white pt-24 pb-12 border-t border-gray-900">
         <div className="max-w-screen-2xl mx-auto px-6 lg:px-12">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-12 md:gap-16 mb-24">
@@ -57,6 +58,11 @@ const Footer = ({ onNavigate }) => (
                     </div>
                 ))}
             </div>
+            {season && (
+                <p className="text-center text-xs tracking-[0.2em] uppercase text-[#D4AF37] pb-8">
+                    <span aria-hidden="true">✦ </span>{seasonCopy(season).footer}<span aria-hidden="true"> ✦</span>
+                </p>
+            )}
             <div className="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-gray-800 text-xs text-gray-500 uppercase tracking-widest">
                 <p>&copy; {new Date().getFullYear()} OpevickyScents. All Rights Reserved.</p>
                 <div className="flex space-x-6 mt-4 md:mt-0">

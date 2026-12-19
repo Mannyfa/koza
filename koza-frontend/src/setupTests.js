@@ -12,3 +12,8 @@ class MockIntersectionObserver {
     takeRecords() { return []; }
 }
 window.IntersectionObserver = window.IntersectionObserver || MockIntersectionObserver;
+
+
+// jsdom has no canvas and logs "not implemented" noise; behave like a browser without 2D support
+// (the snowfall then simply draws nothing).
+HTMLCanvasElement.prototype.getContext = () => null;

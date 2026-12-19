@@ -4,11 +4,12 @@ import { navLinks } from '../../data/siteData';
 import { MenuIcon, SearchIcon, ShoppingBagIcon, UserIcon, XIcon } from '../icons';
 import SearchBox from './SearchBox';
 import ThemeToggle from './ThemeToggle';
+import HeaderLights from '../seasonal/HeaderLights';
 
 const userMenuItem = 'w-full text-left block px-4 py-3 text-xs tracking-widest uppercase transition-colors';
 
 // --- Header: Editorial & Stark (Always White) ---
-const Header = ({ announcement, fashionLaunched = false, setMobileMenuOpen, onNavigate, cartCount, onSearch, products, onProductClick, currentUser, onLogout }) => {
+const Header = ({ announcement, fashionLaunched = false, setMobileMenuOpen, onNavigate, cartCount, onSearch, products, onProductClick, currentUser, onLogout, season = null }) => {
     const [scrolled, setScrolled] = useState(false);
     const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -116,6 +117,7 @@ const Header = ({ announcement, fashionLaunched = false, setMobileMenuOpen, onNa
                     />
                 </div>
             )}
+            {season && <HeaderLights />}
         </header>
     );
 };

@@ -9,6 +9,15 @@ module.exports = {
   ],
   theme: {
     extend: {
+      // Festive season (components/seasonal)
+      keyframes: {
+        twinkle: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.25' } },
+        sparkle: { '0%, 100%': { opacity: '0', transform: 'scale(0.4)' }, '50%': { opacity: '1', transform: 'scale(1)' } },
+      },
+      animation: {
+        twinkle: 'twinkle 2.4s ease-in-out infinite',
+        sparkle: 'sparkle 3s ease-in-out infinite',
+      },
       fontFamily: {
         sans: ['Inter', 'sans-serif'], // Sets a nice default font
       },
