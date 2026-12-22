@@ -19,6 +19,7 @@ const { scheduleStorefrontRebuild } = require('./utils/deployHook');
 const {
     FASHION_STORE, SECTION_NAME, FASHION_DEPARTMENTS, FASHION_CONDITIONS, HOLD_MINUTES, isFashion, cleanFashionFields,
 } = require('./utils/fashion');
+const { orderWording } = require('./utils/orderEmailWording');
 const { COURSES, priceCourse, cleanStudent, ENROLLMENT_STATUSES } = require('./utils/courses');
 
 // Cloudinary Imports
@@ -271,6 +272,8 @@ const sendStatusEmail = async (order, status) => {
     
     let subject = '';
     let bodyContent = '';
+    // Perfume and fashion orders are worded differently
+    const wording = orderWording(order.cart);
 
     if (status === 'Processing') {
         subject = 'Your Opevicky Order Has Been Received';
@@ -291,7 +294,7 @@ const sendStatusEmail = async (order, status) => {
         `).join('');
 
         bodyContent = `
-            <p style="color: #aaa; font-size: 15px; margin-bottom: 25px;">Thank you for shopping with Opevicky Scents.</p>
+            <p style="color: #aaa; font-size: 15px; margin-bottom: 25px;">Thank you for shopping with ${escapeHtml(wording.brand)}.</p>
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 25px;">
                 Hi ${escapeHtml(order.customer.name)},<br><br>
                 We’ve received your order and we’re excited to prepare it for you. Your order is currently being processed by our team, and we’ll make sure everything is carefully checked and packaged before it leaves us.
@@ -335,7 +338,7 @@ const sendStatusEmail = async (order, status) => {
 
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-top: 35px;">
                 We’ll send you another email as soon as your order has been shipped.<br><br>
-                Thank you for choosing Opevicky Scents. We truly appreciate your support and can’t wait for your fragrance to get to you.
+                ${escapeHtml(wording.receivedClosing)}
             </p>
         `;
     } else if (status === 'Shipped') {
@@ -349,9 +352,9 @@ const sendStatusEmail = async (order, status) => {
                 ORDER #${shortOrderId}
             </h3>
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
-                Your fragrance is making its way to the shipping address provided at checkout. Please keep an eye out for your delivery.<br><br>
-                We hope you’re just as excited to receive it as we were to prepare it for you.<br><br>
-                Thank you for trusting Opevicky Scents with your fragrance needs. We truly appreciate your order.
+                ${escapeHtml(wording.shippedIntro)}<br><br>
+                ${escapeHtml(wording.shippedExcited)}<br><br>
+                ${escapeHtml(wording.shippedThanks)}
             </p>
         `;
     } else if (status === 'Delivered') {
@@ -360,15 +363,15 @@ const sendStatusEmail = async (order, status) => {
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 25px;">
                 Hi ${escapeHtml(order.customer.name)},<br><br>
                 Your Opevicky order has officially been delivered.<br><br>
-                We hope your new fragrance brings you exactly the experience you were looking for and becomes a scent you genuinely enjoy.
+                ${escapeHtml(wording.deliveredHope)}
             </p>
             <h3 style="color: #D4AF37; margin-top: 0; margin-bottom: 20px; font-size: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">
                 ORDER #${shortOrderId}
             </h3>
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
-                Thank you for choosing Opevicky Scents and for allowing us to be part of your fragrance journey.<br><br>
+                ${escapeHtml(wording.deliveredThanks)}<br><br>
                 If you have a moment after trying your order, we’d love to hear what you think. Your feedback means a lot to us and helps us continue to serve you better.<br><br>
-                Enjoy your new scent, and we look forward to welcoming you back soon.
+                ${escapeHtml(wording.deliveredClosing)}
             </p>
         `;
     } else if (status === 'Cancelled') {
@@ -391,7 +394,7 @@ const sendStatusEmail = async (order, status) => {
                     : order.cancelledBy === 'customer'
                     ? 'You cancelled this order from the Opevicky website. If you have any questions, please reply to this email or reach us on WhatsApp.'
                     : 'If you did not request this cancellation or have any questions, please reply to this email or reach us on WhatsApp.'}<br><br>
-                Thank you for choosing Opevicky Scents.
+                Thank you for choosing ${escapeHtml(wording.brand)}.
             </p>
         `;
     } else if (status === 'Refunded') {
@@ -403,7 +406,7 @@ const sendStatusEmail = async (order, status) => {
             </p>
             <p style="color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
                 Depending on your bank, it can take a few business days to appear in your account. If you have any questions, please reply to this email or reach us on WhatsApp.<br><br>
-                Thank you for choosing Opevicky Scents.
+                Thank you for choosing ${escapeHtml(wording.brand)}.
             </p>
         `;
     }
@@ -426,8 +429,8 @@ const sendStatusEmail = async (order, status) => {
             
             <!-- Custom Footer -->
             <div style="text-align: center; padding: 25px; border-top: 1px solid #222; background-color: #0A0A0A;">
-                <p style="font-size: 14px; font-weight: bold; color: #D4AF37; margin: 0 0 8px 0;">Opevicky Scents</p>
-                <p style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 2px; margin: 0;">Scented perfection timeless impression</p>
+                <p style="font-size: 14px; font-weight: bold; color: #D4AF37; margin: 0 0 8px 0;">${escapeHtml(wording.brand)}</p>
+                <p style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 2px; margin: 0;">${escapeHtml(wording.tagline)}</p>
             </div>
         </div>
     `;
